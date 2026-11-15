@@ -46,6 +46,7 @@ export type ModuleKey =
   | 'lessons'
   | 'lesson_completions'
   | 'calendar_events'
+  | 'payments'
   | 'clients'
   | 'horses'
   | 'offerings'
@@ -197,6 +198,7 @@ export const MODULES: Module[] = [
           { value: 'per_lesson', label: 'Per lesson' },
         ],
       },
+      { key: 'paid_override', label: 'Amount paid (override)', type: 'money', help: 'Leave blank to total the recorded payments. Fill in to set the paid amount directly.' },
       { key: 'file_path', label: 'Signed PDF', type: 'file', wide: true },
       { key: 'terms', label: 'Key terms', type: 'textarea', wide: true, help: 'Anything staff should know without opening the PDF: cancellation window, included tack, vet responsibilities.' },
     ],
@@ -354,6 +356,7 @@ export const INTERNAL_TABLES: { key: ModuleKey; table: string; titleKey: string;
   { key: 'lessons', table: 'lessons', titleKey: 'name', orderBy: { column: 'sort_order', ascending: true } },
   { key: 'lesson_completions', table: 'lesson_completions', titleKey: 'id', orderBy: { column: 'completed_on', ascending: false } },
   { key: 'calendar_events', table: 'calendar_events', titleKey: 'title', orderBy: { column: 'starts_at', ascending: false } },
+  { key: 'payments', table: 'payments', titleKey: 'id', orderBy: { column: 'paid_on', ascending: false } },
 ]
 
 export const moduleByKey = (key: string) => MODULES.find((m) => m.key === key)

@@ -11,6 +11,7 @@ import { SendWaiverDialog } from './SendWaiverDialog'
 import { LessonsDialog } from './LessonsDialog'
 import { ContractProgressDialog } from './ContractProgressDialog'
 import { RiderHistoryDialog } from './RiderHistoryDialog'
+import { PaymentsDialog, paidFor } from './PaymentsDialog'
 import { swapOrder } from '../lib/api'
 
 export function RecordsModule({ mod }: { mod: Module }) {
@@ -24,6 +25,7 @@ export function RecordsModule({ mod }: { mod: Module }) {
   const [lessonsFor, setLessonsFor] = useState<Row | null>(null)
   const [progressFor, setProgressFor] = useState<Row | null>(null)
   const [historyFor, setHistoryFor] = useState<Row | null>(null)
+  const [payFor, setPayFor] = useState<Row | null>(null)
   const { reload } = useStore()
 
   const reorder = async (r: Row, dir: -1 | 1) => {
@@ -146,11 +148,16 @@ export function RecordsModule({ mod }: { mod: Module }) {
                         <button type="button" className="link-btn" onClick={(e) => { e.stopPropagation(); setSending(r) }}>
                           <Icon name="message" size={14} /> {r.sent_at ? 'Resend' : 'Send for signature'}
                         </button>
-                      ) : mod.key === 'contracts' && r.contract_type === 'lesson_package' ? (
+                      ) : mod.key === 'contracts' ? (
                         <span className="cell-stack">
-                          <button type="button" className="link-btn" onClick={(e) => { e.stopPropagation(); setProgressFor(r) }}>
-                            <Icon name="list" size={14} /> <Progress contract={r} />
+                          <button type="button" className="link-btn" onClick={(e) => { e.stopPropagation(); setPayFor(r) }}>
+                            <Icon name="money" size={14} /> <Paid contract={r} />
                           </button>
+                          {r.contract_type === 'lesson_package' && (
+                            <button type="button" className="link-btn" onClick={(e) => { e.stopPropagation(); setProgressFor(r) }}>
+                              <Icon name="list" size={14} /> <Progress contract={r} />
+                            </button>
+                          )}
                           <FileLink path={r.file_path} />
                         </span>
                       ) : <FileLink path={r.file_path} />}
@@ -185,6 +192,7 @@ export function RecordsModule({ mod }: { mod: Module }) {
       {lessonsFor && <LessonsDialog offering={lessonsFor} onClose={() => setLessonsFor(null)} />}
       {progressFor && <ContractProgressDialog contract={progressFor} onClose={() => setProgressFor(null)} />}
       {historyFor && <RiderHistoryDialog rider={historyFor} onClose={() => setHistoryFor(null)} />}
+      {payFor && <PaymentsDialog contract={payFor} onClose={() => setPayFor(null)} />}
       {preview && (
         <Modal title={String(preview[mod.titleKey])} onClose={() => setPreview(null)} wide
           footer={<><span className="spacer" /><Button icon="edit" onClick={() => { setEditing(preview); setPreview(null) }}>Edit</Button></>}>
@@ -324,6 +332,14 @@ function Card({ mod, row, onEdit, onPreview, onLessons, onMove, isFirst, isLast 
       </footer>
     </article>
   )
+}
+
+function Paid({ contract }: { contract: Row }) {
+  const { tables } = useStore()
+  const { paid, due } = paidFor(contract, tables.payments ?? [])
+  if (due !== null && due <= 0) return <span className="good-text">Paid in full</span>
+  if (due !== null) return <span className="num">{fmtMoney(paid) || '$0'} paid · <span className="date-warn">{fmtMoney(due)} due</span></span>
+  return <span className="num">{fmtMoney(paid) || '$0'} paid</span>
 }
 
 function Progress({ contract }: { contract: Row }) {
