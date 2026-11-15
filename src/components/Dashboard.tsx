@@ -1,12 +1,37 @@
+import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { MODULES, moduleByKey, type Row } from '../lib/modules'
 import { useStore } from '../lib/store'
+import { syncCalendar } from '../lib/api'
 import { Icon, OptionPill, daysUntil, fmtDate } from './ui'
+import { LogLessonCard } from './LogLessonCard'
+import { when } from './CalendarPage'
+
+const SYNC_STALE_MS = 15 * 60 * 1000
 
 type Attention = { mod: 'waivers' | 'contracts'; row: Row; days: number }
 
 export function Dashboard() {
-  const { tables, labelFor, loading } = useStore()
+  const { tables, labelFor, loading, settings, reload } = useStore()
+
+  // Pull the calendar when the data is older than 15 minutes.
+  const synced = useRef(false)
+  useEffect(() => {
+    if (synced.current || !settings?.calendar_ical_url) return
+    const last = settings.calendar_last_synced_at ? new Date(settings.calendar_last_synced_at).getTime() : 0
+    if (Date.now() - last < SYNC_STALE_MS) return
+    synced.current = true
+    syncCalendar().then(() => { void reload('calendar_events'); void reload('settings') }).catch(() => undefined)
+  }, [settings, reload])
+
+  const now = Date.now()
+  const events = tables.calendar_events ?? []
+  const toLog = events
+    .filter((e) => e.status === 'pending' && new Date(String(e.ends_at ?? e.starts_at)).getTime() < now)
+    .sort((a, b) => String(b.starts_at).localeCompare(String(a.starts_at)))
+  const upcoming = events
+    .filter((e) => new Date(String(e.starts_at)).getTime() >= now && new Date(String(e.starts_at)).getTime() < now + 7 * 86400000)
+    .sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)))
 
   const attention: Attention[] = []
   for (const key of ['waivers', 'contracts'] as const) {
@@ -50,6 +75,31 @@ export function Dashboard() {
           </Link>
         ))}
       </div>
+
+      {settings?.calendar_ical_url && (toLog.length > 0 || upcoming.length > 0) && (
+        <div className="dash-grid">
+          <div className="panel panel-wide">
+            <h2><Icon name="check" size={16} /> Log lessons <span className="muted small">{toLog.length ? `${toLog.length} finished session${toLog.length === 1 ? '' : 's'} to record` : 'all caught up'}</span></h2>
+            {toLog.length === 0 ? <p className="muted">Every finished session is logged.</p> : (
+              <div className="log-grid">{toLog.slice(0, 12).map((e) => <LogLessonCard key={e.id} event={e} />)}</div>
+            )}
+            {toLog.length > 12 && <p className="muted small">{toLog.length - 12} more on the <Link to="/calendar">Calendar</Link> page.</p>}
+          </div>
+          <div className="panel panel-wide">
+            <h2><Icon name="calendar" size={16} /> This week</h2>
+            {upcoming.length === 0 ? <p className="muted">No lessons on the calendar in the next 7 days.</p> : (
+              <ul className="list">
+                {upcoming.map((e) => (
+                  <li key={e.id}>
+                    <Link to="/calendar"><span className="list-title">{e.client_id ? labelFor('clients', e.client_id) : String(e.title)}</span><span className="muted small">{e.client_id ? String(e.title) : 'Unmatched — pick the rider on the Calendar page'}</span></Link>
+                    <span className="muted small num">{when(e)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="dash-grid">
         <div className="panel">

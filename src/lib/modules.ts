@@ -43,6 +43,9 @@ export type Field = {
 
 export type ModuleKey =
   | 'waiver_templates'
+  | 'lessons'
+  | 'lesson_completions'
+  | 'calendar_events'
   | 'clients'
   | 'horses'
   | 'offerings'
@@ -208,7 +211,7 @@ export const MODULES: Module[] = [
     titleKey: 'name',
     statusKey: 'category',
     filters: ['category', 'level'],
-    orderBy: { column: 'name', ascending: true },
+    orderBy: { column: 'sort_order', ascending: true },
     view: 'cards',
     fields: [
       { key: 'name', label: 'Name', type: 'text', required: true, list: true, placeholder: 'e.g. Foundations — 8 lessons' },
@@ -310,6 +313,7 @@ export const MODULES: Module[] = [
       { key: 'rider_level', label: 'Level', type: 'select', options: LEVELS, list: true },
       { key: 'guardian_name', label: 'Parent / guardian', type: 'text', help: 'For minors.' },
       { key: 'emergency_contact', label: 'Emergency contact', type: 'text', placeholder: 'Name — phone' },
+      { key: 'calendar_aliases', label: 'Also appears on the calendar as', type: 'tags', wide: true, placeholder: 'e.g. Avery, A. Cole, the Coles', help: 'Other names you write in calendar event titles for this rider. Matching ignores capitalization.' },
       { key: 'notes', label: 'Notes', type: 'textarea', wide: true },
     ],
   },
@@ -343,6 +347,13 @@ export const MODULES: Module[] = [
       { key: 'notes', label: 'Notes', type: 'textarea', wide: true },
     ],
   },
+]
+
+/** Internal tables loaded into the store but without a generic page. */
+export const INTERNAL_TABLES: { key: ModuleKey; table: string; titleKey: string; orderBy: { column: string; ascending: boolean } }[] = [
+  { key: 'lessons', table: 'lessons', titleKey: 'name', orderBy: { column: 'sort_order', ascending: true } },
+  { key: 'lesson_completions', table: 'lesson_completions', titleKey: 'id', orderBy: { column: 'completed_on', ascending: false } },
+  { key: 'calendar_events', table: 'calendar_events', titleKey: 'title', orderBy: { column: 'starts_at', ascending: false } },
 ]
 
 export const moduleByKey = (key: string) => MODULES.find((m) => m.key === key)

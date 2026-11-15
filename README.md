@@ -75,6 +75,31 @@ Security: the signing page uses the public anon key but can only call two databa
    For local testing set `APP_URL=http://localhost:5173` first, then change it to the Netlify URL and redeploy once live.
 4. Write at least one template under **Waivers → Templates**, then create a waiver, pick the template, and send it to yourself to try the flow end to end.
 
+## Lessons, progress and the calendar
+
+- **Offerings** keep the order you give them (up/down arrows on each card; new ones go to the bottom).
+- **Lessons**: on any lesson-package card, **Lessons** opens the list of named sessions in that package (reorderable, with descriptions).
+- **Contract progress**: lesson-package contracts show "4 of 10 done"; click it for the checklist with dates, mark lessons done by hand, or undo.
+- **Calendar**: paste the Google Calendar *secret iCal address* on the Calendar page. The `sync-calendar` function pulls 60 days back / 60 ahead (repeating events included), and matches each event to a rider whose name, or one of their "Also appears on the calendar as" aliases, is in the title. Unmatched events can be assigned once; the alias then matches them next time.
+- **Dashboard → Log lessons**: every finished event with a rider shows a card: pick the contract (automatic when there's one), pick the lesson (defaults to the next not-yet-done lesson), **Log lesson** or **Skip**. Events that aren't lessons (vet, farrier) get "Not a lesson". A dedicated lessons calendar keeps this tidy.
+
+### Setup
+
+1. Run `supabase/migrations/003_lessons_calendar.sql` in the SQL Editor.
+2. Deploy the sync function: `supabase functions deploy sync-calendar` (no new secrets).
+3. In the app: Calendar → Connect calendar → paste the secret iCal address → Save and sync.
+
+The app syncs when opened if the last sync is older than 15 minutes. For background syncing with the app closed, enable the `pg_cron` and `pg_net` extensions (Database → Extensions) and run:
+
+```sql
+select cron.schedule('sync-calendar', '*/15 * * * *', $$
+  select net.http_post(
+    url := 'https://<project-ref>.supabase.co/functions/v1/sync-calendar',
+    headers := '{"Content-Type":"application/json","Authorization":"Bearer <service-role-key>"}'::jsonb,
+    body := '{}'::jsonb);
+$$);
+```
+
 ## Security model
 
 - Only signed-in users can read or write anything (RLS policies on every table and on the storage bucket).

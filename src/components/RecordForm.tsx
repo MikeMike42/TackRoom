@@ -4,6 +4,7 @@ import { saveRow, deleteRow } from '../lib/api'
 import { useStore } from '../lib/store'
 import { FieldEditor } from './fields'
 import { Button, Modal } from './ui'
+import { RiderHistory } from './RiderHistoryDialog'
 
 type Props = { mod: Module; row: Row | null; onClose: () => void }
 
@@ -19,6 +20,8 @@ export function RecordForm({ mod, row, onClose }: Props) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const hasHistory = mod.key === 'clients' && Boolean(row)
+  const [tab, setTab] = useState<'details' | 'history'>('details')
 
   const visible = mod.fields.filter((f) => !f.showWhen || f.showWhen.in.includes(String(values[f.showWhen.field] ?? '')))
 
@@ -50,7 +53,7 @@ export function RecordForm({ mod, row, onClose }: Props) {
 
   return (
     <Modal title={row ? `Edit ${mod.singular.toLowerCase()}` : `New ${mod.singular.toLowerCase()}`} onClose={onClose} wide
-      footer={
+      footer={tab === 'history' ? <><span className="spacer" /><Button type="button" variant="primary" onClick={onClose}>Done</Button></> :
         <>
           {row && !confirmDelete && <Button type="button" variant="danger" icon="trash" onClick={() => setConfirmDelete(true)}>Delete</Button>}
           {row && confirmDelete && (
@@ -66,7 +69,14 @@ export function RecordForm({ mod, row, onClose }: Props) {
         </>
       }
     >
-      <form id="record-form" className="form-grid" onSubmit={submit}>
+      {hasHistory && (
+        <div className="md-tabs tabs form-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={tab === 'details'} className={tab === 'details' ? 'on' : ''} onClick={() => setTab('details')}>Details</button>
+          <button type="button" role="tab" aria-selected={tab === 'history'} className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')}>History</button>
+        </div>
+      )}
+      {hasHistory && tab === 'history' && row && <RiderHistory rider={row} />}
+      <form id="record-form" className="form-grid" onSubmit={submit} hidden={hasHistory && tab === 'history'}>
         {visible.map((f) => (
           <div key={f.key} className={`form-field ${f.wide ? 'wide' : ''}`}>
             <label htmlFor={`f-${f.key}`}>{f.label}{f.required && <span className="req" aria-hidden="true"> *</span>}</label>

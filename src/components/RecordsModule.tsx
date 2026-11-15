@@ -8,6 +8,10 @@ import { Button, Empty, Icon, Modal, OptionPill, Pill, daysUntil, fmtDate, fmtMo
 import { RecordForm } from './RecordForm'
 import { Markdown } from './Markdown'
 import { SendWaiverDialog } from './SendWaiverDialog'
+import { LessonsDialog } from './LessonsDialog'
+import { ContractProgressDialog } from './ContractProgressDialog'
+import { RiderHistoryDialog } from './RiderHistoryDialog'
+import { swapOrder } from '../lib/api'
 
 export function RecordsModule({ mod }: { mod: Module }) {
   const { tables, loading, labelFor } = useStore()
@@ -17,6 +21,19 @@ export function RecordsModule({ mod }: { mod: Module }) {
   const [editing, setEditing] = useState<Row | null | 'new'>(null)
   const [preview, setPreview] = useState<Row | null>(null)
   const [sending, setSending] = useState<Row | null>(null)
+  const [lessonsFor, setLessonsFor] = useState<Row | null>(null)
+  const [progressFor, setProgressFor] = useState<Row | null>(null)
+  const [historyFor, setHistoryFor] = useState<Row | null>(null)
+  const { reload } = useStore()
+
+  const reorder = async (r: Row, dir: -1 | 1) => {
+    const ordered = [...rows].sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0))
+    const i = ordered.findIndex((x) => x.id === r.id)
+    const j = i + dir
+    if (i < 0 || j < 0 || j >= ordered.length) return
+    await swapOrder(mod.table, ordered[i], ordered[j])
+    await reload(mod.key)
+  }
   const [pdfBusy, setPdfBusy] = useState<string | null>(null)
 
   const downloadPdf = async (r: Row, e: React.MouseEvent) => {
@@ -111,6 +128,7 @@ export function RecordsModule({ mod }: { mod: Module }) {
               <tr>
                 {listFields.map((f) => <th key={f.key} className={f.type === 'money' || f.type === 'number' ? 'num' : ''}>{f.label}</th>)}
                 {hasFile && <th>File</th>}
+                {mod.key === 'clients' && <th>History</th>}
                 <th aria-label="Actions" />
               </tr>
             </thead>
@@ -128,7 +146,21 @@ export function RecordsModule({ mod }: { mod: Module }) {
                         <button type="button" className="link-btn" onClick={(e) => { e.stopPropagation(); setSending(r) }}>
                           <Icon name="message" size={14} /> {r.sent_at ? 'Resend' : 'Send for signature'}
                         </button>
+                      ) : mod.key === 'contracts' && r.contract_type === 'lesson_package' ? (
+                        <span className="cell-stack">
+                          <button type="button" className="link-btn" onClick={(e) => { e.stopPropagation(); setProgressFor(r) }}>
+                            <Icon name="list" size={14} /> <Progress contract={r} />
+                          </button>
+                          <FileLink path={r.file_path} />
+                        </span>
                       ) : <FileLink path={r.file_path} />}
+                    </td>
+                  )}
+                  {mod.key === 'clients' && (
+                    <td>
+                      <button type="button" className="link-btn" onClick={(e) => { e.stopPropagation(); setHistoryFor(r) }}>
+                        <Icon name="list" size={14} /> {(() => { const n = (tables.contracts ?? []).filter((c) => c.client_id === r.id).length; return n ? `${n} purchase${n === 1 ? '' : 's'}` : 'History' })()}
+                      </button>
                     </td>
                   )}
                   <td className="row-actions"><Icon name="chevron" size={16} /></td>
@@ -139,12 +171,20 @@ export function RecordsModule({ mod }: { mod: Module }) {
         </div>
       ) : (
         <div className="cards">
-          {filtered.map((r) => <Card key={r.id} mod={mod} row={r} onEdit={() => setEditing(r)} onPreview={() => setPreview(r)} />)}
+          {filtered.map((r, i) => (
+            <Card key={r.id} mod={mod} row={r} onEdit={() => setEditing(r)} onPreview={() => setPreview(r)}
+              onLessons={mod.key === 'offerings' ? () => setLessonsFor(r) : undefined}
+              onMove={mod.key === 'offerings' && !q && !Object.values(filters).some(Boolean) ? (dir) => void reorder(r, dir) : undefined}
+              isFirst={i === 0} isLast={i === filtered.length - 1} />
+          ))}
         </div>
       )}
 
       {editing && <RecordForm mod={mod} row={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
       {sending && <SendWaiverDialog waiver={sending} onClose={() => setSending(null)} />}
+      {lessonsFor && <LessonsDialog offering={lessonsFor} onClose={() => setLessonsFor(null)} />}
+      {progressFor && <ContractProgressDialog contract={progressFor} onClose={() => setProgressFor(null)} />}
+      {historyFor && <RiderHistoryDialog rider={historyFor} onClose={() => setHistoryFor(null)} />}
       {preview && (
         <Modal title={String(preview[mod.titleKey])} onClose={() => setPreview(null)} wide
           footer={<><span className="spacer" /><Button icon="edit" onClick={() => { setEditing(preview); setPreview(null) }}>Edit</Button></>}>
@@ -177,8 +217,11 @@ function FileLink({ path, label = 'Open PDF' }: { path: unknown; label?: string 
   )
 }
 
-function Card({ mod, row, onEdit, onPreview }: { mod: Module; row: Row; onEdit: () => void; onPreview: () => void }) {
-  const { labelFor } = useStore()
+function Card({ mod, row, onEdit, onPreview, onLessons, onMove, isFirst, isLast }: {
+  mod: Module; row: Row; onEdit: () => void; onPreview: () => void
+  onLessons?: () => void; onMove?: (dir: -1 | 1) => void; isFirst?: boolean; isLast?: boolean
+}) {
+  const { labelFor, tables } = useStore()
   const statusField = mod.fields.find((f) => f.key === mod.statusKey)
   const [copied, setCopied] = useState(false)
 
@@ -266,8 +309,30 @@ function Card({ mod, row, onEdit, onPreview }: { mod: Module; row: Row; onEdit: 
         </span>
       </div>
       <p className="excerpt">{excerpt(String(row.description ?? ''))}</p>
+      <footer>
+        {onLessons && row.category === 'lesson_package' ? (
+          <Button icon="list" onClick={(e) => { e.stopPropagation(); onLessons() }}>
+            Lessons{(() => { const n = (tables.lessons ?? []).filter((l) => l.offering_id === row.id).length; return n ? ` (${n})` : '' })()}
+          </Button>
+        ) : <span />}
+        {onMove && (
+          <span className="reorder" onClick={(e) => e.stopPropagation()}>
+            <button className="icon-btn" aria-label="Move up" disabled={isFirst} onClick={() => onMove(-1)}><Icon name="up" size={16} /></button>
+            <button className="icon-btn" aria-label="Move down" disabled={isLast} onClick={() => onMove(1)}><Icon name="down" size={16} /></button>
+          </span>
+        )}
+      </footer>
     </article>
   )
+}
+
+function Progress({ contract }: { contract: Row }) {
+  const { tables } = useStore()
+  const done = (tables.lesson_completions ?? []).filter((c) => c.contract_id === contract.id).length
+  const offering = (tables.offerings ?? []).find((o) => o.id === contract.offering_id)
+  const defined = (tables.lessons ?? []).filter((l) => l.offering_id === contract.offering_id).length
+  const total = typeof offering?.lessons_included === 'number' ? offering.lessons_included : defined || null
+  return <span className="num">{done}{total ? ` of ${total}` : ''} done</span>
 }
 
 const plural = (s: string) => (/(s|x|ch|sh)$/.test(s) ? s + 'es' : /[^aeiou]y$/.test(s) ? s.slice(0, -1) + 'ies' : s + 's')

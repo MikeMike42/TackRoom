@@ -36,6 +36,7 @@ export function Shell({ session }: { session: Session }) {
         </div>
         <nav onClick={() => setOpen(false)}>
           <NavLink to="/" end><Icon name="home" /> Overview</NavLink>
+          <NavLink to="/calendar"><Icon name="calendar" /> Calendar</NavLink>
           <span className="nav-group">Documents</span>
           {MODULES.filter((m) => ['waivers', 'contracts'].includes(m.key)).map((m) => <NavLink key={m.key} to={`/${m.key}`}><Icon name={m.icon} /> {m.label}</NavLink>)}
           <span className="nav-group">Library</span>

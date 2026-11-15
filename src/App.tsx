@@ -10,6 +10,7 @@ import { Setup } from './components/Setup'
 import { Dashboard } from './components/Dashboard'
 import { RecordsModule } from './components/RecordsModule'
 import { SignPage } from './components/SignPage'
+import { CalendarPage } from './components/CalendarPage'
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
@@ -43,6 +44,7 @@ function StaffApp({ session }: { session: Session | null | undefined }) {
       <Routes>
         <Route element={<Shell session={session} />}>
           <Route index element={<Dashboard />} />
+          <Route path="calendar" element={<CalendarPage />} />
           {MODULES.map((m) => <Route key={m.key} path={m.key} element={<RecordsModule mod={m} />} />)}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
