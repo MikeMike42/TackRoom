@@ -25,6 +25,17 @@ export function LogLessonCard({ event }: { event: Row }) {
   const nextUndone = lessons.find((l) => !doneIds.has(l.id))
   const effectiveLesson = lessonId || nextUndone?.id || ''
 
+  const packages = (tables.offerings ?? []).filter((o) => o.category === 'lesson_package').sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0))
+  const lessonCount = (offeringId: string) => (tables.lessons ?? []).filter((l) => l.offering_id === offeringId).length
+  const pkgName = contract?.offering_id ? labelFor('offerings', contract.offering_id) : ''
+  const [pkg, setPkg] = useState('')
+  const setPackage = async () => {
+    if (!contract || !pkg) return
+    setBusy(true); setErr(null)
+    try { await upsertRow('contracts', { offering_id: pkg }, contract.id); await reload('contracts') }
+    catch (e) { setErr(e instanceof Error ? e.message : 'Could not save.') } finally { setBusy(false) }
+  }
+
   const date = new Date(String(event.starts_at))
   const dateLabel = date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
   const dateIso = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
@@ -89,11 +100,25 @@ export function LogLessonCard({ event }: { event: Row }) {
               {contracts.map((c) => <option key={c.id} value={c.id}>{String(c.title)}</option>)}
             </select>
           )}
-          <select aria-label="Lesson completed" value={effectiveLesson} onChange={(e) => setLessonId(e.target.value)}>
-            {lessons.length === 0 && <option value="">Unnamed session (no lessons defined for this package)</option>}
-            {lessons.map((l, i) => <option key={l.id} value={l.id}>{i + 1}. {String(l.name)}{doneIds.has(l.id) ? ' ✓' : ''}</option>)}
-            {lessons.length > 0 && <option value="">Other / unnamed session</option>}
-          </select>
+          {contract && !contract.offering_id ? (
+            <>
+              <p className="muted small"><Icon name="alert" size={14} /> <strong>{String(contract.title)}</strong> has no package set, so there's no lesson list to pick from. Choose the package it was sold under:</p>
+              <select aria-label="Package" value={pkg} onChange={(e) => setPkg(e.target.value)}>
+                <option value="">Choose package…</option>
+                {packages.map((o) => <option key={o.id} value={o.id}>{String(o.name)}{lessonCount(o.id) ? ` (${lessonCount(o.id)} lessons)` : ' (no lessons yet)'}</option>)}
+              </select>
+              <Button onClick={setPackage} disabled={!pkg || busy}>Save to contract</Button>
+            </>
+          ) : (
+            <select aria-label="Lesson completed" value={effectiveLesson} onChange={(e) => setLessonId(e.target.value)}>
+              {lessons.length === 0 && <option value="">Unnamed session — "{String(pkgName)}" has no lessons defined yet</option>}
+              {lessons.map((l, i) => <option key={l.id} value={l.id}>{i + 1}. {String(l.name)}{doneIds.has(l.id) ? ' ✓' : ''}</option>)}
+              {lessons.length > 0 && <option value="">Other / unnamed session</option>}
+            </select>
+          )}
+          {contract && contract.offering_id && lessons.length === 0 && (
+            <p className="muted small">Lessons are defined per package under Offerings → <strong>{String(pkgName)}</strong> → Lessons. If the lessons are on a different package, edit the contract and change its Package.</p>
+          )}
         </div>
       )}
       {(() => { const l = lessons.find((x) => x.id === effectiveLesson); const sum = l ? lessonSummary(l, (tables.offerings ?? []).find((o) => o.id === contract?.offering_id)) : ''; return sum ? <p className="muted small log-concepts">{sum}</p> : null })()}

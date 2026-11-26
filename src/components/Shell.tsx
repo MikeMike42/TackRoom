@@ -43,6 +43,7 @@ export function Shell({ session }: { session: Session }) {
           {MODULES.filter((m) => ['offerings', 'scripts', 'homework'].includes(m.key)).map((m) => <NavLink key={m.key} to={`/${m.key}`}><Icon name={m.icon} /> {m.label}</NavLink>)}
           <span className="nav-group">Barn</span>
           {MODULES.filter((m) => ['clients', 'horses'].includes(m.key)).map((m) => <NavLink key={m.key} to={`/${m.key}`}><Icon name={m.icon} /> {m.label}</NavLink>)}
+          <NavLink to="/pasture"><Icon name="map" /> Pasture map</NavLink>
         </nav>
         <div className="nav-bottom">
           <div className="me">

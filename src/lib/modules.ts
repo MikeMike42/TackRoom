@@ -47,6 +47,9 @@ export type ModuleKey =
   | 'lesson_completions'
   | 'calendar_events'
   | 'payments'
+  | 'pasture_areas'
+  | 'horse_placements'
+  | 'horse_links'
   | 'clients'
   | 'horses'
   | 'offerings'
@@ -346,6 +349,7 @@ export const MODULES: Module[] = [
         ],
       },
       { key: 'temperament', label: 'Temperament', type: 'text', placeholder: 'e.g. steady, good for nervous beginners' },
+      { key: 'conditions', label: 'Conditions', type: 'textarea', wide: true, help: 'Shown on the pasture map: e.g. "Not with geldings", "No grass after 10am", "Needs trailer with ramp".' },
       { key: 'notes', label: 'Notes', type: 'textarea', wide: true },
     ],
   },
@@ -357,6 +361,9 @@ export const INTERNAL_TABLES: { key: ModuleKey; table: string; titleKey: string;
   { key: 'lesson_completions', table: 'lesson_completions', titleKey: 'id', orderBy: { column: 'completed_on', ascending: false } },
   { key: 'calendar_events', table: 'calendar_events', titleKey: 'title', orderBy: { column: 'starts_at', ascending: false } },
   { key: 'payments', table: 'payments', titleKey: 'id', orderBy: { column: 'paid_on', ascending: false } },
+  { key: 'pasture_areas', table: 'pasture_areas', titleKey: 'name', orderBy: { column: 'created_at', ascending: true } },
+  { key: 'horse_placements', table: 'horse_placements', titleKey: 'id', orderBy: { column: 'effective_from', ascending: true } },
+  { key: 'horse_links', table: 'horse_links', titleKey: 'id', orderBy: { column: 'created_at', ascending: true } },
 ]
 
 export const moduleByKey = (key: string) => MODULES.find((m) => m.key === key)

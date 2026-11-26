@@ -28,6 +28,7 @@ const PATHS: Record<string, string> = {
   edit: 'M4 20h4l10-10-4-4L4 16v4z M13 7l4 4',
   chevron: 'M9 6l6 6-6 6',
   up: 'M12 19V5 M5 12l7-7 7 7',
+  map: 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6z M9 3v15 M15 6v15',
   money: 'M3 7h18v10H3V7z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 12h.01 M18 12h.01',
   down: 'M12 5v14 M5 12l7 7 7-7',
   list: 'M8 6h12 M8 12h12 M8 18h12 M4 6h.01 M4 12h.01 M4 18h.01',
