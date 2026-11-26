@@ -116,7 +116,7 @@ export function LogLessonCard({ event }: { event: Row }) {
               {lessons.length > 0 && <option value="">Other / unnamed session</option>}
             </select>
           )}
-          {contract && contract.offering_id && lessons.length === 0 && (
+          {Boolean(contract?.offering_id) && lessons.length === 0 && (
             <p className="muted small">Lessons are defined per package under Offerings → <strong>{String(pkgName)}</strong> → Lessons. If the lessons are on a different package, edit the contract and change its Package.</p>
           )}
         </div>
