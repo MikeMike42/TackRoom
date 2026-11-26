@@ -8,6 +8,8 @@ import { Button, Icon, Modal, Pill, fmtDate } from './ui'
 /* ---------- helpers ---------- */
 const todayIso = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) }
 const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) }
+const endOfMonth = (ym: string) => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m, 0); return `${ym}-${String(d.getDate()).padStart(2, '0')}` }
+const prevMonth = (ym: string) => { let [y, m] = ym.split('-').map(Number); m--; if (m < 1) { m = 12; y-- } return `${y}-${String(m).padStart(2, '0')}` }
 const COLORS = ['green', 'blue', 'amber', 'rose', 'violet', 'slate'] as const
 type Color = typeof COLORS[number]
 const UNASSIGNED = '__none__'
@@ -102,7 +104,7 @@ export function PastureMap() {
   const months = useMemo(() => {
     const ym = (d: string) => d.slice(0, 7)
     const keys = [...placements.map((p) => ym(String(p.effective_from))), ...horses.map((h) => ym(String(h.created_at ?? todayIso()))), ym(todayIso())]
-    const min = keys.reduce((a, b) => (a < b ? a : b)); const max = keys.reduce((a, b) => (a > b ? a : b))
+    const min = prevMonth(keys.reduce((a, b) => (a < b ? a : b))); const max = keys.reduce((a, b) => (a > b ? a : b))
     const out: string[] = []
     let [y, m] = min.split('-').map(Number)
     const [ey, em] = max.split('-').map(Number)
@@ -110,15 +112,21 @@ export function PastureMap() {
     return out
   }, [placements, horses])
   const monthsWithMoves = useMemo(() => new Set(placements.map((p) => String(p.effective_from).slice(0, 7))), [placements])
-  const gotoMonth = (idx: number) => { const i = Math.max(0, Math.min(months.length - 1, idx)); setTl((t) => ({ ...t, idx: i })); setDate(months[i] + '-01'); setPending({}) }
-  const startTimeline = () => { const i = Math.max(0, months.indexOf(date.slice(0, 7))); setTl({ active: true, idx: i, playing: true, speed: 1 }); setDate(months[i] + '-01'); setPending({}) }
-  const exitTimeline = () => { setTl({ active: false, idx: 0, playing: false, speed: 1 }); setDate(todayIso()) }
+  const returnDate = useRef(todayIso())
+  const changeDate = (d: string) => { if (!d) return; if (unsavedCount) { setFlash('Save or discard your unsaved moves before changing the date.'); return } setFlash(null); setDate(d) }
+  const gotoMonth = (idx: number) => { const i = Math.max(0, Math.min(months.length - 1, idx)); setTl((t) => ({ ...t, idx: i })); setDate(endOfMonth(months[i])) }
+  const startTimeline = () => {
+    if (unsavedCount) { setFlash('Save or discard your unsaved moves before playing the timeline.'); return }
+    returnDate.current = date
+    setTl({ active: true, idx: 0, playing: true, speed: 1 }); setDate(endOfMonth(months[0]))
+  }
+  const exitTimeline = () => { setTl({ active: false, idx: 0, playing: false, speed: 1 }); setDate(returnDate.current) }
   useEffect(() => {
     if (!tl.active || !tl.playing) return
     const t = setInterval(() => {
       setTl((cur) => {
         if (cur.idx >= months.length - 1) return { ...cur, playing: false }
-        const next = cur.idx + 1; setDate(months[next] + '-01'); return { ...cur, idx: next }
+        const next = cur.idx + 1; setDate(endOfMonth(months[next])); return { ...cur, idx: next }
       })
     }, 1200 / tl.speed)
     return () => clearInterval(t)
@@ -135,6 +143,7 @@ export function PastureMap() {
     await upsertRow('pasture_areas', g, a.id); await reload('pasture_areas')
   }
 
+  const canvasRef = useRef<HTMLDivElement>(null)
   const horsesIn = (areaId: string) => horses.filter((h) => current[h.id] === areaId)
   const unassigned = horsesIn(UNASSIGNED)
   const areaColor = (id: string) => { const a = allAreas.find((x) => x.id === id); const top = a?.parent_id ? allAreas.find((x) => x.id === a.parent_id) : a; return String(top?.color ?? 'slate') }
@@ -188,10 +197,10 @@ export function PastureMap() {
       <div className="panel time-panel">
         <div className="time-row">
           <label htmlFor="map-date" className="time-label">Showing</label>
-          <input id="map-date" type="date" value={date} onChange={(e) => { setDate(e.target.value); setPending({}) }} />
-          <Button onClick={() => { setDate(todayIso()); setPending({}) }}>Today</Button>
-          <Button variant="ghost" onClick={() => { setDate(addDays(date, -1)); setPending({}) }} aria-label="Previous day"><Icon name="chevron" size={16} /></Button>
-          <Button variant="ghost" onClick={() => { setDate(addDays(date, 1)); setPending({}) }} aria-label="Next day"><Icon name="chevron" size={16} /></Button>
+          <input id="map-date" type="date" value={date} onChange={(e) => changeDate(e.target.value)} />
+          <Button onClick={() => changeDate(todayIso())}>Today</Button>
+          <Button variant="ghost" onClick={() => changeDate(addDays(date, -1))} aria-label="Previous day"><Icon name="chevron" size={16} /></Button>
+          <Button variant="ghost" onClick={() => changeDate(addDays(date, 1))} aria-label="Next day"><Icon name="chevron" size={16} /></Button>
           <span className="spacer" />
           <Button variant="primary" onClick={remember} disabled={!unsavedCount || busy}>{busy ? 'Saving…' : 'Remember date'}</Button>
           <Button onClick={() => setPending({})} disabled={!unsavedCount}>Discard changes</Button>
@@ -231,7 +240,7 @@ export function PastureMap() {
                 </div>
               </div>
 
-              <div className="canvas">
+              <div className="canvas" ref={canvasRef}>
                 {areas.length === 0 && <p className="muted canvas-empty">No areas yet. Click <strong>Add area</strong> to draw your first pasture, paddock or stall block.</p>}
                 {areas.map((a) => (
                   <AreaBox key={a.id} area={a} horses={horsesIn(a.id)} subs={subsOf(a.id).map((sa) => ({ area: sa, horses: horsesIn(sa.id) }))}
@@ -305,7 +314,7 @@ export function PastureMap() {
             <div className="moves">
               {moves.map(([d, ps]) => (
                 <div key={d} className={`move-day ${d === date ? 'on' : ''}`}>
-                  <div className="move-date"><span className="mono">{fmtDate(d)}</span><button className="link-btn small" onClick={() => { setTl({ active: false, idx: 0, playing: false, speed: 1 }); setDate(d); setPending({}) }}>Show on map</button></div>
+                  <div className="move-date"><span className="mono">{fmtDate(d)}</span><button className="link-btn small" onClick={() => { if (unsavedCount && !tl.active) { setFlash('Save or discard your unsaved moves first.'); return } setTl({ active: false, idx: 0, playing: false, speed: 1 }); setDate(d) }}>Show on map</button></div>
                   {ps.map((p) => <div key={p.id} className="move-line"><strong>{labelFor('horses', p.horse_id)}</strong> moved to <AreaDot color={p.area_id ? areaColor(String(p.area_id)) : 'slate'} /> {areaName(p.area_id)}</div>)}
                 </div>
               ))}
@@ -348,7 +357,7 @@ export function PastureMap() {
           <p>This deletes the horse from Tack Room entirely, including its placement history. To keep the record but take it off the map, set its status to <em>Retired</em> under Horses instead.</p>
         </Modal>
       )}
-      {editArea && <AreaDialog area={editArea === 'new' ? null : editArea} onClose={() => setEditArea(null)} />}
+      {editArea && <AreaDialog area={editArea === 'new' ? null : editArea} onClose={() => setEditArea(null)} canvasWidth={canvasRef.current?.clientWidth ?? 900} />}
       {confirmArea && (
         <Modal title={`Delete ${String(confirmArea.name)}?`} onClose={() => setConfirmArea(null)}
           footer={<><span className="spacer" /><Button onClick={() => setConfirmArea(null)}>Keep it</Button><Button variant="danger" onClick={async () => { await deleteById('pasture_areas', confirmArea.id); await Promise.all([reload('pasture_areas'), reload('horse_placements')]); setConfirmArea(null) }}>Delete area</Button></>}>
@@ -468,7 +477,21 @@ function AreaBox({ area, horses, subs, pendingIds, buddies, onDrop, onMenu, onEd
   )
 }
 
-function AreaDialog({ area, onClose }: { area: Row | null; onClose: () => void }) {
+/** First grid-aligned spot where a w×h box fits without overlapping existing top-level areas, wrapping rows. */
+function findSpot(existing: Row[], w: number, h: number, canvasWidth: number) {
+  const boxes = existing.filter((a) => !a.parent_id).map((a) => ({ x: Number(a.x), y: Number(a.y), w: Number(a.w), h: Number(a.h) }))
+  const gap = 20
+  const maxX = Math.max(gap, canvasWidth - w - gap)
+  for (let y = gap; y < 20000; y += gap) {
+    for (let x = gap; x <= maxX; x += gap) {
+      const clash = boxes.some((b) => x < b.x + b.w + gap && x + w + gap > b.x && y < b.y + b.h + gap && y + h + gap > b.y)
+      if (!clash) return { x, y }
+    }
+  }
+  return { x: gap, y: gap }
+}
+
+function AreaDialog({ area, onClose, canvasWidth }: { area: Row | null; onClose: () => void; canvasWidth: number }) {
   const { tables, reload } = useStore()
   const [name, setName] = useState(area ? String(area.name) : '')
   const [color, setColor] = useState<Color>((area?.color as Color) ?? COLORS[(tables.pasture_areas?.length ?? 0) % COLORS.length])
@@ -477,8 +500,7 @@ function AreaDialog({ area, onClose }: { area: Row | null; onClose: () => void }
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true)
     try {
-      const n = tables.pasture_areas?.length ?? 0
-      const values = { name: name.trim(), color, notes: notes.trim() || null, ...(area ? {} : { x: 20 + (n % 3) * 340, y: 20 + Math.floor(n / 3) * 240 }) }
+      const values = { name: name.trim(), color, notes: notes.trim() || null, ...(area ? {} : findSpot(tables.pasture_areas ?? [], 320, 220, canvasWidth)) }
       await upsertRow('pasture_areas', values, area?.id); await reload('pasture_areas'); onClose()
     } finally { setBusy(false) }
   }

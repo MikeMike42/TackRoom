@@ -60,7 +60,7 @@ export function Shell({ session }: { session: Session }) {
           <button className="icon-btn" onClick={() => setOpen(true)} aria-label="Open menu"><Icon name="menu" /></button>
           <Wordmark />
         </header>
-        {error && <div className="banner-error">Couldn't load data: {error}</div>}
+        {error && <div className="banner-error">Couldn't load some data: {error}{/relation .* does not exist|schema cache/i.test(error) ? ' — a database migration from supabase/migrations/ probably hasn\u2019t been run yet.' : ''}</div>}
         <main id="main"><Outlet /></main>
       </div>
     </div>

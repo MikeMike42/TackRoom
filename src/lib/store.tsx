@@ -24,6 +24,18 @@ type Store = {
 
 const Ctx = createContext<Store | null>(null)
 
+/** Supabase errors are plain objects, not Error instances. */
+export function errMessage(e: unknown): string {
+  if (e instanceof Error) return e.message
+  if (e && typeof e === 'object') {
+    const o = e as { message?: unknown; details?: unknown; hint?: unknown; code?: unknown }
+    const parts = [o.message, o.details, o.hint].filter((x): x is string => typeof x === 'string' && x.length > 0)
+    if (parts.length) return parts.join(' — ')
+    try { return JSON.stringify(e) } catch { /* fall through */ }
+  }
+  return String(e)
+}
+
 type Source = { key: ModuleKey; table: string; titleKey: string; orderBy: { column: string; ascending: boolean } }
 const SOURCES: Source[] = [...MODULES, ...INTERNAL_TABLES]
 const sourceByKey = (key: ModuleKey) => SOURCES.find((s) => s.key === key)!
@@ -44,18 +56,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const reload = useCallback(async (key?: ModuleKey | 'settings') => {
     if (key === 'settings') return loadSettings()
     const srcs = key ? [sourceByKey(key)] : SOURCES
-    try {
-      const results = await Promise.all(srcs.map((s) => listTable(s.table, s.orderBy)))
-      if (!mounted.current) return
-      setTables((t) => {
-        const next = { ...t }
-        srcs.forEach((s, i) => { next[s.key] = results[i] })
-        return next
-      })
-      setError(null)
-    } catch (e) {
-      if (mounted.current) setError(e instanceof Error ? e.message : String(e))
-    }
+    // Load each table on its own so one failure (e.g. a migration not run yet) doesn't blank the rest.
+    const results = await Promise.allSettled(srcs.map((s) => listTable(s.table, s.orderBy)))
+    if (!mounted.current) return
+    const failures = results.flatMap((r, i) => (r.status === 'rejected' ? [`${srcs[i].table}: ${errMessage(r.reason)}`] : []))
+    setTables((t) => {
+      const next = { ...t }
+      results.forEach((r, i) => { if (r.status === 'fulfilled') next[srcs[i].key] = r.value })
+      return next
+    })
+    setError(failures.length ? failures.join(' · ') : null)
   }, [loadSettings])
 
   useEffect(() => {
