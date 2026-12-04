@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { CONSENT_TEXT, getWaiverForSigning, submitSignature, uploadSignature, type SigningView } from '../lib/signing'
 import { Markdown } from './Markdown'
 import { SignaturePad } from './SignaturePad'
@@ -10,6 +10,10 @@ type State = 'loading' | 'ready' | 'invalid' | 'expired' | 'already' | 'submitti
 
 export function SignPage() {
   const { token = '' } = useParams()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const booked = (location.state as { booked?: string } | null)?.booked
+  const [chained, setChained] = useState(false)
   const [view, setView] = useState<SigningView | null>(null)
   const [state, setState] = useState<State>('loading')
   const [err, setErr] = useState<string | null>(null)
@@ -24,6 +28,7 @@ export function SignPage() {
 
   useEffect(() => {
     document.documentElement.removeAttribute('data-theme')
+    setSig(null); setGuardianSig(null); setConsent(false); setReadToEnd(false); setIsMinor(false); setGuardianName(''); setErr(null); setState('loading')
     getWaiverForSigning(token)
       .then((v) => {
         if (!v) return setState('invalid')
@@ -34,7 +39,7 @@ export function SignPage() {
       .catch(() => setState('invalid'))
   }, [token])
 
-  const needsGuardian = isMinor && (view?.requires_guardian_for_minors ?? true)
+  const needsGuardian = view?.kind === 'waiver' && isMinor && (view?.requires_guardian_for_minors ?? true)
   const canSubmit = signerName.trim() && sig && consent && (!needsGuardian || (guardianName.trim() && guardianSig))
 
   const submit = async (e: React.FormEvent) => {
@@ -44,8 +49,9 @@ export function SignPage() {
     try {
       const sigPath = await uploadSignature(token, 'rider', sig)
       const gPath = needsGuardian && guardianSig ? await uploadSignature(token, 'guardian', guardianSig) : null
-      const ok = await submitSignature({ token, signerName: signerName.trim(), isMinor, guardianName: guardianName.trim(), signaturePath: sigPath, guardianSignaturePath: gPath })
-      if (!ok) { setState('invalid'); return }
+      const next = await submitSignature({ token, signerName: signerName.trim(), isMinor, guardianName: guardianName.trim(), signaturePath: sigPath, guardianSignaturePath: gPath })
+      if (next === null) { setState('invalid'); return }
+      if (next) { setChained(true); navigate(`/sign/${next}`, { replace: true }); return }
       setState('done')
     } catch (e2) {
       setErr(e2 instanceof Error ? e2.message : 'Something went wrong. Please try again.')
@@ -68,6 +74,8 @@ export function SignPage() {
 
       {view && (state === 'ready' || state === 'submitting') && (
         <form className="sign-card" onSubmit={submit}>
+          {chained && <p className="chained-note"><Icon name="check" size={14} /> Contract signed. One more: the liability waiver below.</p>}
+          {booked && !chained && <p className="chained-note"><Icon name="check" size={14} /> Time requested for {new Date(booked).toLocaleString(undefined, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}. Last step: the waiver.</p>}
           <h1>{view.title}</h1>
           {view.rider_name && <p className="muted">Prepared for {view.rider_name}</p>}
 
@@ -82,14 +90,16 @@ export function SignPage() {
 
           <fieldset className="sign-fields" disabled={!readToEnd || state === 'submitting'}>
             <div className="form-field">
-              <label htmlFor="signer">Rider's full legal name</label>
+              <label htmlFor="signer">{view.kind === 'contract' ? 'Your full legal name' : "Rider's full legal name"}</label>
               <input id="signer" type="text" autoComplete="name" required value={signerName} onChange={(e) => setSignerName(e.target.value)} />
             </div>
 
-            <label className="check">
-              <input type="checkbox" checked={isMinor} onChange={(e) => setIsMinor(e.target.checked)} />
-              <span>The rider is under 18</span>
-            </label>
+            {view.kind === 'waiver' && (
+              <label className="check">
+                <input type="checkbox" checked={isMinor} onChange={(e) => setIsMinor(e.target.checked)} />
+                <span>The rider is under 18</span>
+              </label>
+            )}
 
             <div className="form-field">
               <label htmlFor="sig">{needsGuardian ? "Rider's signature" : 'Signature'}</label>

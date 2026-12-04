@@ -82,7 +82,7 @@ export function PaymentsDialog({ contract, onClose }: { contract: Row; onClose: 
         <div className="form-field"><label htmlFor="pay-amount">Amount</label><div className="input-prefix"><span>$</span><input id="pay-amount" type="number" inputMode="decimal" step="0.01" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} required /></div></div>
         <div className="form-field"><label htmlFor="pay-date">Date</label><input id="pay-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></div>
         <div className="form-field"><label htmlFor="pay-method">Method</label><select id="pay-method" value={method} onChange={(e) => setMethod(e.target.value)}><option value="">—</option>{METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}</select></div>
-        <div className="form-field wide"><label htmlFor="pay-notes">Note</label><input id="pay-notes" type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. November lease, check #1042" /></div>
+        <div className="form-field wide"><label htmlFor="pay-notes">Note</label><input id="pay-notes" type="text" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
         {err && <p className="field-error wide">{err}</p>}
         <div className="wide" style={{ display: 'flex', justifyContent: 'flex-end' }}><Button type="submit" variant="primary" icon="plus" disabled={busy}>Record payment</Button></div>
       </form>
@@ -90,8 +90,8 @@ export function PaymentsDialog({ contract, onClose }: { contract: Row; onClose: 
       <div className="override-row">
         <div className="form-field">
           <label htmlFor="pay-override">Or set amount paid directly</label>
-          <div className="input-prefix"><span>$</span><input id="pay-override" type="number" inputMode="decimal" step="0.01" min="0" value={ov} placeholder="blank = total of payments below" onChange={(e) => setOv(e.target.value)} /></div>
-          <small className="help">{override !== null ? <>Override is on; recorded payments below ({fmtMoney(recorded)}) are ignored. <button type="button" className="link-btn" onClick={() => { setOv(''); void saveOverride('') }}>Clear override</button></> : 'Useful for payments made before Tack Room, or when you just want to type the total.'}</small>
+          <div className="input-prefix"><span>$</span><input id="pay-override" type="number" inputMode="decimal" step="0.01" min="0" value={ov} onChange={(e) => setOv(e.target.value)} /></div>
+          {override !== null && <small className="help">Override is on; recorded payments ({fmtMoney(recorded)}) are ignored. <button type="button" className="link-btn" onClick={() => { setOv(''); void saveOverride('') }}>Clear override</button></small>}
         </div>
         <Button type="button" onClick={() => void saveOverride(ov)} disabled={ovBusy || ov === (override === null ? '' : String(override))}>{ovBusy ? 'Saving…' : 'Set'}</Button>
       </div>

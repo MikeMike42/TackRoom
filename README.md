@@ -100,6 +100,20 @@ select cron.schedule('sync-calendar', '*/15 * * * *', $$
 $$);
 ```
 
+## Contracts with e-signature
+
+Contracts work like waivers. Write a **contract template** per type (Contracts → Templates) using fields such as `{{client}}`, `{{package}}`, `{{amount}}`, `{{start}}`, `{{end}}`, `{{horse}}`, `{{lessons}}`, `{{terms}}`, `{{business}}`. A new contract auto-fills its title (year · client · type), end date (start + 365 days), amount (from the package price), billing (one time) and template. **Send for signature** fills the template, emails one link, and pairs a liability waiver if the rider has no current signed one: the client signs the contract, then the waiver, in one sitting. **Signed PDF** builds the document with signature and audit trail.
+
+Setup: run `supabase/migrations/011_contract_esign.sql`, then `supabase functions deploy send-contract` (same secrets as send-waiver). Optionally set `business_name` and `default_waiver_template_id` on the `settings` row.
+
+## Horse care log
+
+Each horse has a **Care log** tab: farrier, deworming, vet, vaccination, dental and other entries with who did it (Me, a provider, or other), cost, notes and attachments. Providers are managed from the log. Predicted next farrier (8–12 weeks) and deworming (6–8 months) show on the horse and on the dashboard. Setup: run `supabase/migrations/010_horse_care.sql`.
+
+## Public booking (`/book`)
+
+Link the website's Schedule button to `https://<your-app>/book`. The rider picks an open time (computed from the weekly hours set under Calendar → Booking & sync settings, minus anything already on the synced Google Calendar), fills in name, email, phone and date of birth (guardian if under 18), then signs the liability waiver. The request appears on the dashboard; **Confirm + add to Google Calendar** opens a pre-filled Google event titled "Name: Lesson" so the next sync matches it. Setup: run `supabase/migrations/012_booking.sql`, set weekly hours on the Calendar page, redeploy `sync-calendar` (it now honors the ignore list).
+
 ## Security model
 
 - Only signed-in users can read or write anything (RLS policies on every table and on the storage bucket).

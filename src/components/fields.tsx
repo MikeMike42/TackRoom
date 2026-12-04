@@ -47,6 +47,8 @@ export function FieldEditor({ field, value, onChange, moduleKey }: Props) {
       )
     case 'ref':
       return <RefSelect field={field} value={value} onChange={onChange} />
+    case 'multiref':
+      return <MultiRef field={field} value={Array.isArray(value) ? (value as string[]) : []} onChange={onChange} />
     case 'textarea':
       return <AutoTextarea {...common} value={str(value)} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} minRows={field.key === 'body' ? 10 : 3} />
     case 'markdown':
@@ -69,6 +71,22 @@ function RefSelect({ field, value, onChange }: { field: Field; value: unknown; o
       <option value="">—</option>
       {rows.map((r) => <option key={r.id} value={r.id}>{labelFor(target, r.id)}</option>)}
     </select>
+  )
+}
+
+function MultiRef({ field, value, onChange }: { field: Field; value: string[]; onChange: (v: unknown) => void }) {
+  const { tables, labelFor } = useStore()
+  const rows = (tables[field.ref!] ?? []).filter((r) => r.lease_status !== 'retired' || value.includes(r.id))
+  if (rows.length === 0) return <p className="muted small">None yet.</p>
+  return (
+    <div className="checklist-grid">
+      {rows.map((r) => (
+        <label key={r.id} className="check">
+          <input type="checkbox" checked={value.includes(r.id)} onChange={(e) => onChange(e.target.checked ? [...value, r.id] : value.filter((x) => x !== r.id))} />
+          <span>{labelFor(field.ref!, r.id)}</span>
+        </label>
+      ))}
+    </div>
   )
 }
 

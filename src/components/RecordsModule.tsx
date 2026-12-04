@@ -67,7 +67,14 @@ export function RecordsModule({ mod }: { mod: Module }) {
   const cell = (f: Field, r: Row) => {
     const v = r[f.key]
     switch (f.type) {
-      case 'select': return <OptionPill options={f.options} value={v} />
+      case 'select': {
+        if (mod.key === 'contracts' && f.key === 'status') {
+          const today = new Date().toISOString().slice(0, 10)
+          const derived = r.signed_at ? (typeof r.end_date === 'string' && r.end_date < today ? 'expired' : 'signed') : r.sent_at ? 'sent' : 'draft'
+          return <OptionPill options={f.options} value={derived} />
+        }
+        return <OptionPill options={f.options} value={v} />
+      }
       case 'ref': return labelFor(f.ref!, v) || <span className="muted">—</span>
       case 'date': {
         const d = daysUntil(v)
@@ -92,10 +99,12 @@ export function RecordsModule({ mod }: { mod: Module }) {
       <header className="module-head">
         <div>
           <h1>{mod.label}</h1>
-          <p className="blurb">{mod.blurb}</p>
+          {mod.blurb && <p className="blurb">{mod.blurb}</p>}
         </div>
         <div className="head-actions">
           {mod.key === 'waivers' && <Link to="/waiver_templates" className="btn btn-subtle"><Icon name="edit" size={16} /> Templates</Link>}
+          {mod.key === 'contracts' && <Link to="/contract_templates" className="btn btn-subtle"><Icon name="edit" size={16} /> Templates</Link>}
+          {mod.key === 'contract_templates' && <Link to="/contracts" className="btn btn-subtle"><Icon name="chevron" size={16} /> Back to contracts</Link>}
           {mod.key === 'waiver_templates' && <Link to="/waivers" className="btn btn-subtle"><Icon name="chevron" size={16} /> Back to waivers</Link>}
           <Button variant="primary" icon="plus" onClick={() => setEditing('new')}>New {mod.singular.toLowerCase()}</Button>
         </div>
@@ -120,9 +129,9 @@ export function RecordsModule({ mod }: { mod: Module }) {
       {loading && rows.length === 0 ? (
         <p className="muted">Loading…</p>
       ) : rows.length === 0 ? (
-        <Empty icon={mod.icon} title={`No ${mod.label.toLowerCase()} yet`} body={mod.blurb} action={<Button variant="primary" icon="plus" onClick={() => setEditing('new')}>Add the first {mod.singular.toLowerCase()}</Button>} />
+        <Empty icon={mod.icon} title={`No ${mod.label.toLowerCase()} yet`} body="" action={<Button variant="primary" icon="plus" onClick={() => setEditing('new')}>Add the first {mod.singular.toLowerCase()}</Button>} />
       ) : filtered.length === 0 ? (
-        <Empty icon="search" title="Nothing matches" body="Try a different search or clear the filters." action={<Button onClick={() => { setQ(''); setFilters({}) }}>Clear</Button>} />
+        <Empty icon="search" title="Nothing matches" body="" action={<Button onClick={() => { setQ(''); setFilters({}) }}>Clear</Button>} />
       ) : mod.view === 'table' ? (
         <div className="table-wrap">
           <table>
@@ -150,6 +159,15 @@ export function RecordsModule({ mod }: { mod: Module }) {
                         </button>
                       ) : mod.key === 'contracts' ? (
                         <span className="cell-stack">
+                          {r.signed_at ? (
+                            <button type="button" className="link-btn" disabled={pdfBusy === r.id} onClick={(e) => void downloadPdf(r, e)}>
+                              <Icon name="file-signature" size={14} /> {pdfBusy === r.id ? 'Building…' : 'Signed PDF'}
+                            </button>
+                          ) : (
+                            <button type="button" className="link-btn" onClick={(e) => { e.stopPropagation(); setSending(r) }}>
+                              <Icon name="message" size={14} /> {r.sent_at ? 'Resend' : 'Send for signature'}
+                            </button>
+                          )}
                           <button type="button" className="link-btn" onClick={(e) => { e.stopPropagation(); setPayFor(r) }}>
                             <Icon name="money" size={14} /> <Paid contract={r} />
                           </button>
@@ -188,7 +206,7 @@ export function RecordsModule({ mod }: { mod: Module }) {
       )}
 
       {editing && <RecordForm mod={mod} row={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
-      {sending && <SendWaiverDialog waiver={sending} onClose={() => setSending(null)} />}
+      {sending && <SendWaiverDialog waiver={sending} kind={mod.key === 'contracts' ? 'contract' : 'waiver'} onClose={() => setSending(null)} />}
       {lessonsFor && <LessonsDialog offering={lessonsFor} onClose={() => setLessonsFor(null)} />}
       {progressFor && <ContractProgressDialog contract={progressFor} onClose={() => setProgressFor(null)} />}
       {historyFor && <RiderHistoryDialog rider={historyFor} onClose={() => setHistoryFor(null)} />}
@@ -279,18 +297,18 @@ function Card({ mod, row, onEdit, onPreview, onLessons, onMove, isFirst, isLast 
     )
   }
 
-  if (mod.key === 'waiver_templates') {
+  if (mod.key === 'waiver_templates' || mod.key === 'contract_templates') {
     return (
       <article className={`card ${row.active === false ? 'inactive' : ''}`} onClick={onPreview}>
         <header>
           <OptionPill options={statusField?.options} value={row[mod.statusKey!]} />
           {row.active === false && <Pill tone="neutral">Not in use</Pill>}
-          {row.requires_guardian_for_minors !== false && <span className="muted small">Guardian signs for minors</span>}
+          {mod.key === 'waiver_templates' && row.requires_guardian_for_minors !== false && <span className="muted small">Guardian signs for minors</span>}
         </header>
         <h3>{String(row.name)}</h3>
         <p className="excerpt">{excerpt(String(row.body ?? ''), 220)}</p>
         <footer>
-          <span className="muted small">{typeof row.valid_days === 'number' ? `Valid ${row.valid_days} days after signing` : 'Never expires'}</span>
+          <span className="muted small">{mod.key === 'waiver_templates' ? (typeof row.valid_days === 'number' ? `Valid ${row.valid_days} days after signing` : 'Never expires') : ''}</span>
           <Button icon="edit" onClick={(e) => { e.stopPropagation(); onEdit() }}>Edit</Button>
         </footer>
       </article>

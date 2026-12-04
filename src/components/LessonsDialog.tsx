@@ -153,8 +153,8 @@ export function LessonsDialog({ offering: initial, onClose }: { offering: Row; o
 
       {mode === 'import' && (
         <div className="lesson-new">
-          <p className="small">In Google Sheets, Excel or Notion, select the whole table <strong>including the header row</strong>, copy (Ctrl/Cmd+C) and paste below. Columns are detected automatically; the header row becomes the column names.</p>
-          <textarea id="lesson-paste" rows={5} className="mono paste-box" value={paste} onChange={(e) => { setPaste(e.target.value); setNameCol(-1) }} placeholder="Paste here…" />
+          <p className="small">Copy the table from your spreadsheet <strong>including the header row</strong> and paste below.</p>
+          <textarea id="lesson-paste" rows={5} className="mono paste-box" value={paste} onChange={(e) => { setPaste(e.target.value); setNameCol(-1) }} />
           {paste.trim() && !delimiter && <p className="field-error">Couldn't find columns. Copy the cells from the spreadsheet itself (not a screenshot or PDF) so each column is separated by a tab.</p>}
           {grid && <p className="muted small">Found <strong>{grid.header.length} columns</strong> ({grid.header.join(', ')}) and <strong>{grid.body.length} rows</strong>{delimiter !== '\t' ? `, separated by "${delimiter}"` : ''}.</p>}
           {grid && grid.body.length > 0 && (

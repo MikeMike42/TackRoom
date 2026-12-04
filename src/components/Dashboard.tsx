@@ -6,6 +6,10 @@ import { syncCalendar } from '../lib/api'
 import { Icon, OptionPill, daysUntil, fmtDate } from './ui'
 import { LogLessonCard } from './LogLessonCard'
 import { when } from './CalendarPage'
+import { predict } from '../lib/care'
+import { DueBadge } from './HorseLog'
+import { upsertRow } from '../lib/api'
+import { Button } from './ui'
 
 const SYNC_STALE_MS = 15 * 60 * 1000
 
@@ -62,7 +66,7 @@ export function Dashboard() {
       <header className="module-head">
         <div>
           <h1>{greeting}</h1>
-          <p className="blurb">{loading ? 'Loading the barn…' : attention.length ? `${attention.length} document${attention.length === 1 ? '' : 's'} need${attention.length === 1 ? 's' : ''} attention in the next 30 days.` : 'Nothing is expiring in the next 30 days.'}</p>
+          {!loading && attention.length > 0 && <p className="blurb">{attention.length} document{attention.length === 1 ? '' : 's'} expiring in the next 30 days.</p>}
         </div>
       </header>
 
@@ -75,6 +79,45 @@ export function Dashboard() {
           </Link>
         ))}
       </div>
+
+      {(() => {
+        const reqs = (tables.booking_requests ?? []).filter((b) => b.status === 'requested').sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)))
+        if (!reqs.length) return null
+        const gcal = (b: Row) => {
+          const fmt = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+          const name = labelFor('clients', b.client_id)
+          const u = new URL('https://calendar.google.com/calendar/render')
+          u.searchParams.set('action', 'TEMPLATE'); u.searchParams.set('text', `${name}: Lesson`); u.searchParams.set('dates', `${fmt(String(b.starts_at))}/${fmt(String(b.ends_at))}`)
+          if (b.notes) u.searchParams.set('details', String(b.notes))
+          return u.toString()
+        }
+        const set = async (b: Row, status: string) => { await upsertRow('booking_requests', { status }, b.id); await reload('booking_requests') }
+        return (
+          <div className="dash-grid">
+            <div className="panel panel-wide">
+              <h2><Icon name="calendar" size={16} /> Booking requests <span className="muted small">{reqs.length}</span></h2>
+              <ul className="list">
+                {reqs.map((b) => {
+                  const c = (tables.clients ?? []).find((x) => x.id === b.client_id)
+                  const w = (tables.waivers ?? []).find((x) => x.id === b.waiver_id)
+                  return (
+                    <li key={b.id}>
+                      <span>
+                        <span className="list-title">{labelFor('clients', b.client_id)}</span>
+                        <span className="muted small">{when(b)}{c?.email ? ` · ${String(c.email)}` : ''}{c?.phone ? ` · ${String(c.phone)}` : ''}{w ? ` · waiver ${w.signed_at ? 'signed' : 'not signed yet'}` : ''}{b.notes ? ` · ${String(b.notes)}` : ''}</span>
+                      </span>
+                      <span className="req-actions">
+                        <a className="btn btn-primary" href={gcal(b)} target="_blank" rel="noopener noreferrer" onClick={() => void set(b, 'confirmed')}>Confirm + add to Google Calendar</a>
+                        <Button variant="ghost" onClick={() => set(b, 'declined')}>Decline</Button>
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          </div>
+        )
+      })()}
 
       {settings?.calendar_ical_url && (toLog.length > 0 || upcoming.length > 0) && (
         <div className="dash-grid">
@@ -100,6 +143,30 @@ export function Dashboard() {
           </div>
         </div>
       )}
+
+      {(() => {
+        const care = tables.horse_care ?? []
+        const items = (tables.horses ?? []).filter((h) => h.lease_status !== 'retired').flatMap((h) => {
+          const mine = care.filter((c) => c.horse_id === h.id)
+          return (['farrier', 'deworming'] as const).map((k) => ({ h, p: predict(k, mine) }))
+        }).filter((x) => x.p.status !== 'ok').sort((a, b) => (a.p.daysUntil ?? 9999) - (b.p.daysUntil ?? 9999))
+        if (!items.length) return null
+        return (
+          <div className="dash-grid">
+            <div className="panel panel-wide">
+              <h2><Icon name="horse" size={16} /> Horse care due</h2>
+              <ul className="list">
+                {items.map(({ h, p }) => (
+                  <li key={h.id + p.kind}>
+                    <Link to="/horses"><span className="list-title">{String(h.name)}</span><span className="muted small">{p.kind === 'farrier' ? 'Farrier' : 'Deworming'}{p.last ? ` · last ${fmtDate(p.last)}` : ''}</span></Link>
+                    <DueBadge p={p} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )
+      })()}
 
       <div className="dash-grid">
         <div className="panel">

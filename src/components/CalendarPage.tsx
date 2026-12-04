@@ -6,6 +6,7 @@ import { useStore } from '../lib/store'
 import { supabase } from '../lib/supabase'
 import { Button, Empty, Icon, Pill, fmtDate } from './ui'
 import { LogLessonCard } from './LogLessonCard'
+import { BookingSettings } from './BookingSettings'
 
 export function CalendarPage() {
   const { tables, settings, labelFor, reload } = useStore()
@@ -68,7 +69,7 @@ export function CalendarPage() {
       <header className="module-head">
         <div>
           <h1>Calendar</h1>
-          <p className="blurb">Lessons from your Google Calendar, matched to riders by the name in the event title.</p>
+
         </div>
         <div className="head-actions">
           {connected && <Button icon="refresh" onClick={sync} disabled={syncing}>{syncing ? 'Syncing…' : 'Sync now'}</Button>}
@@ -92,12 +93,14 @@ export function CalendarPage() {
         </form>
       )}
 
+      <BookingSettings key={settings ? JSON.stringify([settings.availability, settings.slot_minutes, settings.calendar_ignore_patterns, settings.default_waiver_template_id, settings.business_name, settings.booking_lead_hours]) : 'x'} />
+
       {connected && (
         <p className="muted small">
           {settings?.calendar_last_synced_at ? `Last synced ${new Date(settings.calendar_last_synced_at).toLocaleString()}.` : 'Not synced yet.'}
           {settings?.calendar_last_error && <span className="date-bad"> Last attempt failed: {settings.calendar_last_error}</span>}
           {msg && <span> {msg}</span>}
-          {' '}Syncs automatically when you open the app; covers 60 days back and 60 ahead.
+
         </p>
       )}
 

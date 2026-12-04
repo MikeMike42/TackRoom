@@ -9,6 +9,12 @@ export type Settings = {
   calendar_ical_url: string | null
   calendar_last_synced_at: string | null
   calendar_last_error: string | null
+  calendar_ignore_patterns?: string[]
+  availability?: { dow: number; start: string; end: string }[]
+  slot_minutes?: number
+  booking_lead_hours?: number
+  default_waiver_template_id?: string | null
+  business_name?: string | null
 }
 
 type Store = {
@@ -49,7 +55,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const mounted = useRef(true)
 
   const loadSettings = useCallback(async () => {
-    const { data } = await supabase.from('settings').select('calendar_ical_url, calendar_last_synced_at, calendar_last_error').eq('id', 1).maybeSingle()
+    const { data } = await supabase.from('settings').select('*').eq('id', 1).maybeSingle()
     if (mounted.current) setSettings((data as Settings) ?? { calendar_ical_url: null, calendar_last_synced_at: null, calendar_last_error: null })
   }, [])
 

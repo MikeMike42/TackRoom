@@ -97,7 +97,7 @@ export function Empty({ icon, title, body, action }: { icon: string; title: stri
     <div className="empty">
       <div className="empty-icon"><Icon name={icon} size={28} /></div>
       <h3>{title}</h3>
-      <p>{body}</p>
+      {body && <p>{body}</p>}
       {action}
     </div>
   )

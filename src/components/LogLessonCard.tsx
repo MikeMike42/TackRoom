@@ -62,7 +62,23 @@ export function LogLessonCard({ event }: { event: Row }) {
     try { await upsertRow('calendar_events', { client_id: assignTo, matched_how: 'manual' }, event.id); await reload('calendar_events') } finally { setBusy(false) }
   }
 
-  // Unmatched: ask who it was.
+  // Unmatched: ask who it was, or create them.
+  const guessName = (title: string) => {
+    const m = title.match(/^\s*([A-Za-z][A-Za-z'.-]+(?:\s+[A-Za-z][A-Za-z'.-]+){0,3})\s*[:\-–—|]/)
+    if (m) return m[1].trim()
+    if (/intro|new rider|first lesson|trial/i.test(title)) { const w = title.match(/^\s*([A-Z][a-z'.-]+(?:\s+[A-Z][a-z'.-]+){1,2})/); if (w) return w[1] }
+    return ''
+  }
+  const [newRider, setNewRider] = useState(() => guessName(String(event.title)))
+  const createRider = async () => {
+    const name = newRider.trim(); if (!name) return
+    setBusy(true); setErr(null)
+    try {
+      const c = await upsertRow('clients', { full_name: name, rider_level: 'beginner' })
+      await upsertRow('calendar_events', { client_id: c.id, matched_how: 'manual' }, event.id)
+      await Promise.all([reload('clients'), reload('calendar_events')])
+    } catch (e) { setErr(e instanceof Error ? e.message : 'Could not add rider.') } finally { setBusy(false) }
+  }
   if (!clientId) {
     return (
       <div className="log-card">
@@ -70,13 +86,31 @@ export function LogLessonCard({ event }: { event: Row }) {
           <span className="log-date">{dateLabel}</span>
           <strong>{String(event.title)}</strong>
         </div>
-        <p className="muted small">Who was this for? Pick a rider, or skip if it wasn't a lesson. To match automatically next time, add this wording under the rider's "Also appears on the calendar as".</p>
+        {newRider && (
+          <div className="log-row new-rider">
+            <span className="small">Looks like a new rider.</span>
+            <div className="log-inline">
+              <input aria-label="New rider name" type="text" value={newRider} onChange={(e) => setNewRider(e.target.value)} />
+              <Button variant="primary" onClick={createRider} disabled={busy || !newRider.trim()}>Add as rider</Button>
+            </div>
+          </div>
+        )}
         <div className="log-row">
-          <select aria-label="Rider" value={assignTo} onChange={(e) => setAssignTo(e.target.value)}>
-            <option value="">Choose rider…</option>
-            {(tables.clients ?? []).map((c) => <option key={c.id} value={c.id}>{String(c.full_name)}</option>)}
-          </select>
-          <Button variant="primary" onClick={assign} disabled={!assignTo || busy}>Assign</Button>
+          <span className="small muted">{newRider ? 'Or an existing rider:' : 'Who was this for?'}</span>
+          <div className="log-inline">
+            <select aria-label="Rider" value={assignTo} onChange={(e) => setAssignTo(e.target.value)}>
+              <option value="">Choose rider…</option>
+              {(tables.clients ?? []).map((c) => <option key={c.id} value={c.id}>{String(c.full_name)}</option>)}
+            </select>
+            <Button onClick={assign} disabled={!assignTo || busy}>Assign</Button>
+          </div>
+          {!newRider && (
+            <div className="log-inline">
+              <input aria-label="New rider name" type="text" value={newRider} onChange={(e) => setNewRider(e.target.value)} placeholder="New rider's name" />
+              <Button onClick={createRider} disabled={busy || !newRider.trim()}>Add as rider</Button>
+            </div>
+          )}
+          {err && <p className="field-error">{err}</p>}
           <Button variant="ghost" onClick={skip} disabled={busy}>Not a lesson</Button>
         </div>
       </div>

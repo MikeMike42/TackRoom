@@ -30,7 +30,8 @@ Deno.serve(async (req) => {
   if (!user && !isService) return json({ error: 'Not signed in.' }, 401)
 
   const admin = createClient(supabaseUrl, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
-  const { data: settings } = await admin.from('settings').select('calendar_ical_url').eq('id', 1).single()
+  const { data: settings } = await admin.from('settings').select('calendar_ical_url, calendar_ignore_patterns').eq('id', 1).single()
+  const ignore = ((settings?.calendar_ignore_patterns as string[] | null) ?? ['buffer']).map((x) => x.trim().toLowerCase()).filter(Boolean)
   const url = settings?.calendar_ical_url?.trim()
   if (!url) return json({ error: 'No calendar address saved yet.' }, 400)
 
@@ -42,7 +43,7 @@ Deno.serve(async (req) => {
     const now = Date.now()
     const windowStart = new Date(now - PAST_DAYS * 86400000)
     const windowEnd = new Date(now + FUTURE_DAYS * 86400000)
-    const events = expand(ics, windowStart, windowEnd)
+    const events = expand(ics, windowStart, windowEnd).filter((ev) => !ignore.some((pat) => ev.title.toLowerCase().includes(pat)))
 
     // Riders to match against.
     const { data: clients } = await admin.from('clients').select('id, full_name, calendar_aliases')

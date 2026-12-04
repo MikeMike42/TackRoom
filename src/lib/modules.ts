@@ -16,6 +16,7 @@ export type FieldType =
   | 'boolean'
   | 'tags'
   | 'ref'
+  | 'multiref'
   | 'file'
 
 export type Option = { value: string; label: string; tone?: Tone }
@@ -43,6 +44,7 @@ export type Field = {
 
 export type ModuleKey =
   | 'waiver_templates'
+  | 'contract_templates'
   | 'lessons'
   | 'lesson_completions'
   | 'calendar_events'
@@ -50,6 +52,10 @@ export type ModuleKey =
   | 'pasture_areas'
   | 'horse_placements'
   | 'horse_links'
+  | 'care_providers'
+  | 'horse_care'
+  | 'condition_items'
+  | 'booking_requests'
   | 'clients'
   | 'horses'
   | 'offerings'
@@ -80,6 +86,8 @@ export type Module = {
   view: 'table' | 'cards'
   /** Hide from the main nav (reached from another module). */
   hidden?: boolean
+  /** Fill dependent fields when others change (new records only unless the field is blank). */
+  derive?: (values: Record<string, unknown>, ctx: { tables: Partial<Record<ModuleKey, Row[]>>; isNew: boolean }) => Record<string, unknown>
 }
 
 const WAIVER_TYPES: Option[] = [
@@ -111,7 +119,7 @@ export const MODULES: Module[] = [
     table: 'waivers',
     label: 'Waivers',
     singular: 'Waiver',
-    blurb: 'Liability, photo, medical and minor-consent waivers, filed per rider.',
+    blurb: '',
     icon: 'shield',
     titleKey: 'title',
     statusKey: 'status',
@@ -120,15 +128,15 @@ export const MODULES: Module[] = [
     orderBy: { column: 'updated_at', ascending: false },
     view: 'table',
     fields: [
-      { key: 'title', label: 'Title', type: 'text', required: true, list: true, placeholder: 'e.g. Liability waiver — Avery Cole' },
+      { key: 'title', label: 'Title', type: 'text', required: true, list: true },
       { key: 'client_id', label: 'Rider', type: 'ref', ref: 'clients', list: true },
-      { key: 'template_id', label: 'Template', type: 'ref', ref: 'waiver_templates', help: 'The text the rider will sign. Manage templates from the Waivers page.' },
+      { key: 'template_id', label: 'Template', type: 'ref', ref: 'waiver_templates' },
       { key: 'waiver_type', label: 'Type', type: 'select', required: true, list: true, options: WAIVER_TYPES },
       { key: 'status', label: 'Status', type: 'select', required: true, list: true, options: DOC_STATUS },
-      { key: 'signer_email', label: 'Signer email', type: 'text', placeholder: 'Filled in when you send for signature' },
+      { key: 'signer_email', label: 'Signer email', type: 'text' },
       { key: 'signed_on', label: 'Signed on', type: 'date', list: true },
-      { key: 'expires_on', label: 'Expires on', type: 'date', list: true, help: 'Leave blank if it never expires.' },
-      { key: 'file_path', label: 'Signed PDF (paper copy)', type: 'file', wide: true, help: 'For waivers signed on paper or elsewhere. E-signed waivers generate their own PDF.' },
+      { key: 'expires_on', label: 'Expires on', type: 'date', list: true },
+      { key: 'file_path', label: 'Signed PDF (paper copy)', type: 'file', wide: true },
       { key: 'notes', label: 'Notes', type: 'textarea', wide: true },
     ],
   },
@@ -137,7 +145,7 @@ export const MODULES: Module[] = [
     table: 'waiver_templates',
     label: 'Waiver templates',
     singular: 'Template',
-    blurb: 'The text riders agree to. Write it once per waiver type; every waiver sent for signature uses a snapshot of the template at that moment.',
+    blurb: '',
     icon: 'shield',
     titleKey: 'name',
     statusKey: 'waiver_type',
@@ -146,12 +154,12 @@ export const MODULES: Module[] = [
     view: 'cards',
     hidden: true,
     fields: [
-      { key: 'name', label: 'Name', type: 'text', required: true, list: true, placeholder: 'e.g. Standard liability release 2026' },
+      { key: 'name', label: 'Name', type: 'text', required: true, list: true },
       { key: 'waiver_type', label: 'Type', type: 'select', required: true, list: true, options: WAIVER_TYPES.map((o, i) => ({ ...o, tone: (['good', 'info', 'warn', 'bad', 'neutral'] as Tone[])[i] })) },
-      { key: 'valid_days', label: 'Valid for (days)', type: 'number', help: 'Sets the expiry date automatically when signed. Blank = never expires.' },
+      { key: 'valid_days', label: 'Valid for (days)', type: 'number' },
       { key: 'requires_guardian_for_minors', label: 'Guardian must sign for riders under 18', type: 'boolean' },
       { key: 'active', label: 'In use', type: 'boolean' },
-      { key: 'body', label: 'Waiver text', type: 'markdown', required: true, wide: true, help: 'Markdown. Headings, bold and numbered lists all render on the signing page and in the PDF.' },
+      { key: 'body', label: 'Waiver text', type: 'markdown', required: true, wide: true },
     ],
   },
   {
@@ -159,16 +167,36 @@ export const MODULES: Module[] = [
     table: 'contracts',
     label: 'Contracts',
     singular: 'Contract',
-    blurb: 'Lesson package agreements and horse leases, with the signed copy attached.',
+    blurb: '',
     icon: 'file-signature',
     titleKey: 'title',
     statusKey: 'status',
     expiryKey: 'end_date',
-    filters: ['status', 'contract_type'],
+    filters: ['contract_type'],
     orderBy: { column: 'updated_at', ascending: false },
     view: 'table',
+    derive: (v, { tables, isNew }) => {
+      const out = { ...v }
+      const client = tables.clients?.find((c) => c.id === v.client_id)
+      const offering = tables.offerings?.find((o) => o.id === v.offering_id)
+      const horse = tables.horses?.find((h) => h.id === v.horse_id)
+      const start = typeof v.start_date === 'string' && v.start_date ? v.start_date : ''
+      // Title: Year · Name · Type
+      const year = (start || new Date().toISOString()).slice(0, 4)
+      const typeLabel = v.contract_type === 'horse_lease' ? `Lease${horse ? ' · ' + String(horse.name) : ''}` : (offering ? String(offering.name) : 'Lesson package')
+      const autoTitle = [year, client ? String(client.full_name) : null, typeLabel].filter(Boolean).join(' · ')
+      if (isNew || !v.title || String(v.__auto_title ?? '') === String(v.title)) { out.title = autoTitle; out.__auto_title = autoTitle }
+      // End = start + 365 days
+      if (start && (isNew || !v.end_date || v.__auto_end === v.end_date)) { const d = new Date(start + 'T00:00:00'); d.setDate(d.getDate() + 365); const iso = d.toISOString().slice(0, 10); out.end_date = iso; out.__auto_end = iso }
+      // Amount from the package price
+      if (offering && offering.price !== null && offering.price !== undefined && (isNew || v.amount === '' || v.amount === null || v.amount === undefined || String(v.__auto_amount ?? '') === String(v.amount))) { out.amount = offering.price; out.__auto_amount = offering.price }
+      if (!v.billing) out.billing = 'one_time'
+      // Default template: the active one for this type
+      if (!v.template_id) { const t = tables.contract_templates?.find((x) => x.contract_type === v.contract_type && x.active !== false); if (t) out.template_id = t.id }
+      return out
+    },
     fields: [
-      { key: 'title', label: 'Title', type: 'text', required: true, list: true, placeholder: 'e.g. 10-lesson package — Avery Cole' },
+      { key: 'title', label: 'Title', type: 'text', required: true, list: true },
       {
         key: 'contract_type', label: 'Type', type: 'select', required: true, list: true,
         options: [
@@ -176,16 +204,18 @@ export const MODULES: Module[] = [
           { value: 'horse_lease', label: 'Horse lease' },
         ],
       },
-      { key: 'client_id', label: 'Client', type: 'ref', ref: 'clients', list: true },
+      { key: 'client_id', label: 'Client', type: 'ref', ref: 'clients', list: true, required: true },
       { key: 'offering_id', label: 'Package', type: 'ref', ref: 'offerings', showWhen: { field: 'contract_type', in: ['lesson_package'] } },
       { key: 'horse_id', label: 'Horse', type: 'ref', ref: 'horses', list: true, showWhen: { field: 'contract_type', in: ['horse_lease'] } },
+      { key: 'template_id', label: 'Template', type: 'ref', ref: 'contract_templates' },
+      // Status is derived (draft → sent → signed → expired); kept for the list pill only.
       {
-        key: 'status', label: 'Status', type: 'select', required: true, list: true,
+        key: 'status', label: 'Status', type: 'select', list: true, readOnly: true,
         options: [
           { value: 'draft', label: 'Draft', tone: 'neutral' },
           { value: 'sent', label: 'Sent', tone: 'info' },
           { value: 'signed', label: 'Signed', tone: 'good' },
-          { value: 'active', label: 'Active', tone: 'good' },
+          { value: 'active', label: 'Signed', tone: 'good' },
           { value: 'expired', label: 'Expired', tone: 'bad' },
           { value: 'cancelled', label: 'Cancelled', tone: 'warn' },
         ],
@@ -201,9 +231,35 @@ export const MODULES: Module[] = [
           { value: 'per_lesson', label: 'Per lesson' },
         ],
       },
-      { key: 'paid_override', label: 'Amount paid (override)', type: 'money', help: 'Leave blank to total the recorded payments. Fill in to set the paid amount directly.' },
-      { key: 'file_path', label: 'Signed PDF', type: 'file', wide: true },
-      { key: 'terms', label: 'Key terms', type: 'textarea', wide: true, help: 'Anything staff should know without opening the PDF: cancellation window, included tack, vet responsibilities.' },
+      { key: 'paid_override', label: 'Amount paid (override)', type: 'money' },
+      { key: 'terms', label: 'Additional terms', type: 'textarea', wide: true },
+      { key: 'file_path', label: 'Signed PDF (paper copy)', type: 'file', wide: true },
+    ],
+  },
+  {
+    key: 'contract_templates',
+    table: 'contract_templates',
+    label: 'Contract templates',
+    singular: 'Template',
+    blurb: '',
+    icon: 'file-signature',
+    titleKey: 'name',
+    statusKey: 'contract_type',
+    filters: ['contract_type'],
+    orderBy: { column: 'name', ascending: true },
+    view: 'cards',
+    hidden: true,
+    fields: [
+      { key: 'name', label: 'Name', type: 'text', required: true, list: true },
+      {
+        key: 'contract_type', label: 'Type', type: 'select', required: true, list: true,
+        options: [
+          { value: 'lesson_package', label: 'Lesson package', tone: 'good' },
+          { value: 'horse_lease', label: 'Horse lease', tone: 'info' },
+        ],
+      },
+      { key: 'active', label: 'In use', type: 'boolean' },
+      { key: 'body', label: 'Contract text', type: 'markdown', required: true, wide: true, help: 'Fields: {{client}} {{client_email}} {{package}} {{horse}} {{lessons}} {{lesson_length}} {{amount}} {{start}} {{end}} {{billing}} {{terms}} {{business}} {{today}}' },
     ],
   },
   {
@@ -211,7 +267,7 @@ export const MODULES: Module[] = [
     table: 'offerings',
     label: 'Offerings',
     singular: 'Offering',
-    blurb: 'What you sell: lesson package levels, workshops, clinics and camps.',
+    blurb: '',
     icon: 'layers',
     titleKey: 'name',
     statusKey: 'category',
@@ -219,7 +275,7 @@ export const MODULES: Module[] = [
     orderBy: { column: 'sort_order', ascending: true },
     view: 'cards',
     fields: [
-      { key: 'name', label: 'Name', type: 'text', required: true, list: true, placeholder: 'e.g. Foundations — 8 lessons' },
+      { key: 'name', label: 'Name', type: 'text', required: true, list: true },
       {
         key: 'category', label: 'Category', type: 'select', required: true, list: true,
         options: [
@@ -236,9 +292,9 @@ export const MODULES: Module[] = [
       { key: 'lessons_included', label: 'Lessons included', type: 'number' },
       { key: 'duration_minutes', label: 'Lesson length (min)', type: 'number' },
       { key: 'price', label: 'Price', type: 'money', list: true },
-      { key: 'validity_days', label: 'Valid for (days)', type: 'number', help: 'How long a buyer has to use the package.' },
+      { key: 'validity_days', label: 'Valid for (days)', type: 'number' },
       { key: 'active', label: 'Currently offered', type: 'boolean' },
-      { key: 'description', label: 'Description', type: 'markdown', wide: true, help: 'What riders learn, what is included, prerequisites.' },
+      { key: 'description', label: 'Description', type: 'markdown', wide: true },
     ],
   },
   {
@@ -246,7 +302,7 @@ export const MODULES: Module[] = [
     table: 'scripts',
     label: 'Scripts',
     singular: 'Script',
-    blurb: 'Email and text automation copy, plus YouTube video plans. Use {{placeholders}} for anything that changes per rider.',
+    blurb: '',
     icon: 'message',
     titleKey: 'title',
     statusKey: 'channel',
@@ -254,7 +310,7 @@ export const MODULES: Module[] = [
     orderBy: { column: 'updated_at', ascending: false },
     view: 'cards',
     fields: [
-      { key: 'title', label: 'Title', type: 'text', required: true, list: true, placeholder: 'e.g. Welcome — new rider, day 1' },
+      { key: 'title', label: 'Title', type: 'text', required: true, list: true },
       {
         key: 'channel', label: 'Channel', type: 'select', required: true, list: true,
         options: [
@@ -263,10 +319,10 @@ export const MODULES: Module[] = [
           { value: 'youtube', label: 'YouTube', tone: 'warn' },
         ],
       },
-      { key: 'purpose', label: 'When it goes out', type: 'text', placeholder: 'e.g. 24h before first lesson', list: true },
+      { key: 'purpose', label: 'When it goes out', type: 'text', list: true },
       { key: 'subject', label: 'Subject line', type: 'text', showWhen: { field: 'channel', in: ['email'] }, wide: true },
-      { key: 'body', label: 'Script', type: 'textarea', required: true, wide: true, placeholder: 'Hi {{first_name}}, …' },
-      { key: 'tags', label: 'Tags', type: 'tags', wide: true, placeholder: 'onboarding, reminder, promo' },
+      { key: 'body', label: 'Script', type: 'textarea', required: true, wide: true },
+      { key: 'tags', label: 'Tags', type: 'tags', wide: true },
     ],
   },
   {
@@ -274,7 +330,7 @@ export const MODULES: Module[] = [
     table: 'homework',
     label: 'Homework',
     singular: 'Assignment',
-    blurb: 'Homework, worksheets and reading for every course, written here or attached as a PDF.',
+    blurb: '',
     icon: 'book',
     titleKey: 'title',
     statusKey: 'kind',
@@ -282,7 +338,7 @@ export const MODULES: Module[] = [
     orderBy: { column: 'updated_at', ascending: false },
     view: 'cards',
     fields: [
-      { key: 'title', label: 'Title', type: 'text', required: true, list: true, placeholder: 'e.g. Parts of the saddle — label the diagram' },
+      { key: 'title', label: 'Title', type: 'text', required: true, list: true },
       {
         key: 'kind', label: 'Kind', type: 'select', required: true, list: true,
         options: [
@@ -295,7 +351,7 @@ export const MODULES: Module[] = [
       { key: 'offering_id', label: 'Course', type: 'ref', ref: 'offerings', list: true },
       { key: 'level', label: 'Level', type: 'select', options: LEVELS_ALL },
       { key: 'estimated_minutes', label: 'Estimated time (min)', type: 'number' },
-      { key: 'body', label: 'Content', type: 'markdown', wide: true, help: 'Markdown. Use "- [ ]" for checkboxes, "1." for numbered steps, and "---" for a page break when printing.' },
+      { key: 'body', label: 'Content', type: 'markdown', wide: true },
       { key: 'file_path', label: 'Attached PDF', type: 'file', wide: true },
     ],
   },
@@ -304,7 +360,7 @@ export const MODULES: Module[] = [
     table: 'clients',
     label: 'Riders',
     singular: 'Rider',
-    blurb: 'Students and their contacts. Waivers and contracts link here.',
+    blurb: '',
     icon: 'user',
     titleKey: 'full_name',
     statusKey: 'rider_level',
@@ -316,9 +372,11 @@ export const MODULES: Module[] = [
       { key: 'email', label: 'Email', type: 'text', list: true },
       { key: 'phone', label: 'Phone', type: 'text', list: true },
       { key: 'rider_level', label: 'Level', type: 'select', options: LEVELS, list: true },
-      { key: 'guardian_name', label: 'Parent / guardian', type: 'text', help: 'For minors.' },
-      { key: 'emergency_contact', label: 'Emergency contact', type: 'text', placeholder: 'Name — phone' },
-      { key: 'calendar_aliases', label: 'Also appears on the calendar as', type: 'tags', wide: true, placeholder: 'e.g. Avery, A. Cole, the Coles', help: 'Other names you write in calendar event titles for this rider. Matching ignores capitalization.' },
+      { key: 'date_of_birth', label: 'Date of birth', type: 'date' },
+      { key: 'guardian_name', label: 'Parent / guardian', type: 'text' },
+      { key: 'emergency_contact', label: 'Emergency contact', type: 'text' },
+      { key: 'calendar_aliases', label: 'Also appears on the calendar as', type: 'tags', wide: true },
+      { key: 'approved_horse_ids', label: 'Approved horses', type: 'multiref', ref: 'horses', wide: true },
       { key: 'notes', label: 'Notes', type: 'textarea', wide: true },
     ],
   },
@@ -327,7 +385,7 @@ export const MODULES: Module[] = [
     table: 'horses',
     label: 'Horses',
     singular: 'Horse',
-    blurb: 'Lesson and lease horses. Lease contracts link here.',
+    blurb: '',
     icon: 'horse',
     titleKey: 'name',
     statusKey: 'lease_status',
@@ -348,8 +406,7 @@ export const MODULES: Module[] = [
           { value: 'retired', label: 'Retired', tone: 'warn' },
         ],
       },
-      { key: 'temperament', label: 'Temperament', type: 'text', placeholder: 'e.g. steady, good for nervous beginners' },
-      { key: 'conditions', label: 'Conditions', type: 'textarea', wide: true, help: 'Shown on the pasture map: e.g. "Not with geldings", "No grass after 10am", "Needs trailer with ramp".' },
+      { key: 'temperament', label: 'Temperament', type: 'text' },
       { key: 'notes', label: 'Notes', type: 'textarea', wide: true },
     ],
   },
@@ -364,6 +421,10 @@ export const INTERNAL_TABLES: { key: ModuleKey; table: string; titleKey: string;
   { key: 'pasture_areas', table: 'pasture_areas', titleKey: 'name', orderBy: { column: 'created_at', ascending: true } },
   { key: 'horse_placements', table: 'horse_placements', titleKey: 'id', orderBy: { column: 'effective_from', ascending: true } },
   { key: 'horse_links', table: 'horse_links', titleKey: 'id', orderBy: { column: 'created_at', ascending: true } },
+  { key: 'care_providers', table: 'care_providers', titleKey: 'name', orderBy: { column: 'sort_order', ascending: true } },
+  { key: 'horse_care', table: 'horse_care', titleKey: 'id', orderBy: { column: 'done_on', ascending: false } },
+  { key: 'condition_items', table: 'condition_items', titleKey: 'label', orderBy: { column: 'sort_order', ascending: true } },
+  { key: 'booking_requests', table: 'booking_requests', titleKey: 'id', orderBy: { column: 'starts_at', ascending: true } },
 ]
 
 export const moduleByKey = (key: string) => MODULES.find((m) => m.key === key)

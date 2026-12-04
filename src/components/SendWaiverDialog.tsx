@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import type { Row } from '../lib/modules'
 import { useStore } from '../lib/store'
-import { sendWaiver } from '../lib/signing'
+import { sendContract, sendWaiver } from '../lib/signing'
 import { Button, Modal } from './ui'
 
-export function SendWaiverDialog({ waiver, onClose }: { waiver: Row; onClose: () => void }) {
+export function SendWaiverDialog({ waiver, kind = 'waiver', onClose }: { waiver: Row; kind?: 'waiver' | 'contract'; onClose: () => void }) {
   const { tables, labelFor, reload } = useStore()
   const client = tables.clients?.find((c) => c.id === waiver.client_id)
   const [email, setEmail] = useState(String(waiver.signer_email ?? client?.email ?? ''))
@@ -13,16 +13,23 @@ export function SendWaiverDialog({ waiver, onClose }: { waiver: Row; onClose: ()
   const [err, setErr] = useState<string | null>(null)
   const [sentLink, setSentLink] = useState<string | null>(null)
 
-  const templateName = labelFor('waiver_templates', waiver.template_id)
+  const templateName = labelFor(kind === 'contract' ? 'contract_templates' : 'waiver_templates', waiver.template_id)
+  const [paired, setPaired] = useState(false)
   const resend = Boolean(waiver.sent_at)
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault()
     setBusy(true); setErr(null)
     try {
-      const res = await sendWaiver(waiver.id, email.trim(), message.trim())
-      await reload('waivers')
-      setSentLink(res.link)
+      if (kind === 'contract') {
+        const res = await sendContract(waiver.id, email.trim(), message.trim())
+        await Promise.all([reload('contracts'), reload('waivers')])
+        setPaired(res.waiver_paired); setSentLink(res.link)
+      } else {
+        const res = await sendWaiver(waiver.id, email.trim(), message.trim())
+        await reload('waivers')
+        setSentLink(res.link)
+      }
     } catch (e2) {
       setErr(e2 instanceof Error ? e2.message : 'Could not send.')
     } finally {
@@ -42,7 +49,7 @@ export function SendWaiverDialog({ waiver, onClose }: { waiver: Row; onClose: ()
     >
       {sentLink ? (
         <div className="sent-ok">
-          <p><strong>Sent to {email}.</strong> The link is good for 14 days; the waiver will flip to <em>Signed</em> here the moment they finish.</p>
+          <p><strong>Sent to {email}.</strong> The link is good for 14 days.{paired ? ' A liability waiver is attached; they sign it right after the contract.' : ''}</p>
           <p className="muted small">If the email doesn't arrive, you can also share the link directly:</p>
           <code className="link-box">{sentLink}</code>
           <Button icon="copy" onClick={() => navigator.clipboard.writeText(sentLink).catch(() => undefined)}>Copy link</Button>
@@ -52,16 +59,16 @@ export function SendWaiverDialog({ waiver, onClose }: { waiver: Row; onClose: ()
           <div className="form-field wide">
             <label>Document</label>
             <div className="readonly">{String(waiver.title)}{templateName ? <span className="muted"> · {templateName}</span> : <span className="date-bad"> · no template chosen</span>}</div>
-            {!waiver.template_id && <small className="help">Edit the waiver and pick a template first; the template holds the text they'll sign.</small>}
+            {!waiver.template_id && <small className="help">Pick a template on the {kind} first.</small>}
           </div>
           <div className="form-field wide">
             <label htmlFor="send-email">Send to</label>
-            <input id="send-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="rider@example.com" />
-            {client && !client.email && <small className="help">This rider has no email on file; it will be saved on the waiver.</small>}
+            <input id="send-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+
           </div>
           <div className="form-field wide">
             <label htmlFor="send-msg">Personal note <span className="muted">(optional)</span></label>
-            <textarea id="send-msg" rows={3} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Looking forward to seeing you Saturday!" />
+            <textarea id="send-msg" rows={3} value={message} onChange={(e) => setMessage(e.target.value)} />
           </div>
           {resend && <p className="help wide">Resending creates a new link and invalidates the old one.</p>}
           {err && <p className="field-error wide">{err}</p>}

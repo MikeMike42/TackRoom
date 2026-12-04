@@ -70,10 +70,11 @@ export async function deleteRow(mod: Module, row: Row): Promise<void> {
 function sanitize(mod: Module, values: Record<string, unknown>) {
   const out: Record<string, unknown> = {}
   for (const f of mod.fields) {
+    if (f.readOnly) continue
     let v = values[f.key]
     if (v === '' || v === undefined) v = null
     if ((f.type === 'number' || f.type === 'money') && v !== null) v = Number(v)
-    if (f.type === 'tags' && v === null) v = []
+    if ((f.type === 'tags' || f.type === 'multiref') && v === null) v = []
     out[f.key] = v
   }
   return out

@@ -21,18 +21,30 @@ export async function sendWaiver(waiverId: string, email: string, message: strin
   return data as { ok: true; link: string; expires: string }
 }
 
+export async function sendContract(contractId: string, email: string, message: string) {
+  const { data, error } = await supabase.functions.invoke('send-contract', { body: { contract_id: contractId, email, message } })
+  if (error) {
+    let detail = error.message
+    try { const ctx = (error as { context?: Response }).context; if (ctx) { const j = await ctx.json(); if (j?.error) detail = j.error } } catch { /* keep */ }
+    throw new Error(detail)
+  }
+  return data as { ok: true; link: string; waiver_paired: boolean }
+}
+
 /* ---------- Public: signing page ---------- */
 export type SigningView = {
+  kind: 'contract' | 'waiver'
   title: string
   body: string
   rider_name: string | null
   requires_guardian_for_minors: boolean
   signed: boolean
   expired: boolean
+  next_token: string | null
 }
 
 export async function getWaiverForSigning(token: string): Promise<SigningView | null> {
-  const { data, error } = await supabase.rpc('get_waiver_for_signing', { p_token: token })
+  const { data, error } = await supabase.rpc('get_document_for_signing', { p_token: token })
   if (error) throw error
   const row = Array.isArray(data) ? data[0] : data
   return (row as SigningView) ?? null
@@ -53,8 +65,8 @@ export async function submitSignature(args: {
   guardianName: string
   signaturePath: string
   guardianSignaturePath: string | null
-}): Promise<boolean> {
-  const { data, error } = await supabase.rpc('submit_waiver_signature', {
+}): Promise<string | null> {
+  const { data, error } = await supabase.rpc('submit_document_signature', {
     p_token: args.token,
     p_signer_name: args.signerName,
     p_is_minor: args.isMinor,
@@ -65,7 +77,7 @@ export async function submitSignature(args: {
     p_consent_text: CONSENT_TEXT,
   })
   if (error) throw error
-  return Boolean(data)
+  return data === null || data === undefined ? null : String(data)   // '' = done, token = sign this next, null = failed
 }
 
 /* ---------- Staff: build the signed PDF in the browser ---------- */

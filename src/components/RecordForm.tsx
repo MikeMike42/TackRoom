@@ -5,25 +5,29 @@ import { useStore } from '../lib/store'
 import { FieldEditor } from './fields'
 import { Button, Modal } from './ui'
 import { RiderHistory } from './RiderHistoryDialog'
+import { HorseLog } from './HorseLog'
 
 type Props = { mod: Module; row: Row | null; onClose: () => void }
 
 export function RecordForm({ mod, row, onClose }: Props) {
-  const { reload } = useStore()
-  const [values, setValues] = useState<Record<string, unknown>>(() => {
+  const { reload, tables } = useStore()
+  const [values, setValuesRaw] = useState<Record<string, unknown>>(() => {
     const v: Record<string, unknown> = {}
     for (const f of mod.fields) {
-      v[f.key] = row ? row[f.key] : f.type === 'boolean' ? true : f.type === 'tags' ? [] : f.type === 'select' && f.required ? f.options?.[0]?.value ?? '' : ''
+      v[f.key] = row ? row[f.key] : f.type === 'boolean' ? true : f.type === 'tags' ? [] : f.type === 'select' && f.required ? f.options?.[0]?.value ?? '' : f.type === 'date' && f.key === 'start_date' ? new Date().toISOString().slice(0, 10) : ''
     }
-    return v
+    return mod.derive ? mod.derive(v, { tables, isNew: !row }) : v
   })
+  const setValues = (fn: (s: Record<string, unknown>) => Record<string, unknown>) =>
+    setValuesRaw((s) => { const next = fn(s); return mod.derive ? mod.derive(next, { tables, isNew: !row }) : next })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const hasHistory = mod.key === 'clients' && Boolean(row)
+  const hasHistory = (mod.key === 'clients' || mod.key === 'horses') && Boolean(row)
+  const historyLabel = mod.key === 'horses' ? 'Care log' : 'History'
   const [tab, setTab] = useState<'details' | 'history'>('details')
 
-  const visible = mod.fields.filter((f) => !f.showWhen || f.showWhen.in.includes(String(values[f.showWhen.field] ?? '')))
+  const visible = mod.fields.filter((f) => !f.readOnly && (!f.showWhen || f.showWhen.in.includes(String(values[f.showWhen.field] ?? ''))))
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -72,10 +76,10 @@ export function RecordForm({ mod, row, onClose }: Props) {
       {hasHistory && (
         <div className="md-tabs tabs form-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={tab === 'details'} className={tab === 'details' ? 'on' : ''} onClick={() => setTab('details')}>Details</button>
-          <button type="button" role="tab" aria-selected={tab === 'history'} className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')}>History</button>
+          <button type="button" role="tab" aria-selected={tab === 'history'} className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')}>{historyLabel}</button>
         </div>
       )}
-      {hasHistory && tab === 'history' && row && <RiderHistory rider={row} />}
+      {hasHistory && tab === 'history' && row && (mod.key === 'horses' ? <HorseLog horse={row} /> : <RiderHistory rider={row} />)}
       <form id="record-form" className="form-grid" onSubmit={submit} hidden={hasHistory && tab === 'history'}>
         {visible.map((f) => (
           <div key={f.key} className={`form-field ${f.wide ? 'wide' : ''}`}>

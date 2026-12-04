@@ -12,6 +12,7 @@ import { RecordsModule } from './components/RecordsModule'
 import { SignPage } from './components/SignPage'
 import { CalendarPage } from './components/CalendarPage'
 import { PastureMap } from './components/PastureMap'
+import { BookPage, BookedPage } from './components/BookPage'
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
@@ -30,6 +31,8 @@ export default function App() {
       <Routes>
         {/* Public: customers sign here without an account. */}
         <Route path="/sign/:token" element={<SignPage />} />
+        <Route path="/book" element={<BookPage />} />
+        <Route path="/booked" element={<BookedPage />} />
         {/* Everything else requires a staff login. */}
         <Route path="/*" element={<StaffApp session={session} />} />
       </Routes>
