@@ -5,12 +5,13 @@ import { useStore } from '../lib/store'
 import { Button, Icon, Pill, fmtDate, fmtMoney } from './ui'
 
 const iso = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
-const addDays = (s: string, n: number) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return iso(d) }
+// Calendar-day arithmetic in UTC so daylight-saving changes can't shift a period.
+const dayNum = (s: string) => Math.round(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 86400000)
+const addDays = (s: string, n: number) => new Date((dayNum(s) + n) * 86400000).toISOString().slice(0, 10)
 
 /** Two-week pay periods anchored on settings.pay_period_start. */
 function periodFor(dateIso: string, anchor: string) {
-  const a = new Date(anchor + 'T00:00:00').getTime(), d = new Date(dateIso + 'T00:00:00').getTime()
-  const n = Math.floor((d - a) / (14 * 86400000))
+  const n = Math.floor((dayNum(dateIso) - dayNum(anchor)) / 14)
   const start = addDays(anchor, n * 14)
   return { start, end: addDays(start, 13) }
 }
