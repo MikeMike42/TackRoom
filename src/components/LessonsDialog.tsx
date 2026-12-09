@@ -5,6 +5,8 @@ import { useStore } from '../lib/store'
 import { Button, Icon, Modal } from './ui'
 
 type Extra = Record<string, string>
+/** Spreadsheet exports sometimes carry literal <br> and other tags inside cells. */
+export const cleanCell = (v: string) => v.replace(/<br\s*\/?>/gi, '\n').replace(/<\/?[a-z][^>]*>/gi, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/[ \t]+\n/g, '\n').trim()
 const extraOf = (l: Row): Extra => (l.extra && typeof l.extra === 'object' ? (l.extra as Extra) : {})
 export const columnsOf = (offering: Row | undefined): string[] => (Array.isArray(offering?.lesson_columns) ? (offering!.lesson_columns as string[]) : [])
 
@@ -43,7 +45,7 @@ export function LessonsDialog({ offering: initial, onClose }: { offering: Row; o
 
   const grid = useMemo(() => {
     if (!delimiter) return null
-    const rows = paste.split(/\r?\n/).map((line) => (delimiter === '|' ? line.replace(/^\s*\|/, '').replace(/\|\s*$/, '') : line).split(delimiter).map((c) => c.trim().replace(/^"(.*)"$/, '$1')))
+    const rows = paste.split(/\r?\n/).map((line) => (delimiter === '|' ? line.replace(/^\s*\|/, '').replace(/\|\s*$/, '') : line).split(delimiter).map((c) => cleanCell(c.trim().replace(/^"(.*)"$/, '$1'))))
     while (rows.length && rows[rows.length - 1].every((c) => !c)) rows.pop()
     if (!rows.length) return null
     const width = Math.max(...rows.map((r) => r.length))
@@ -200,7 +202,7 @@ export function LessonsDialog({ offering: initial, onClose }: { offering: Row; o
                   <tr key={l.id} className="static">
                     <td className="num">{i + 1}</td>
                     <td className="title-cell">{String(l.name)}</td>
-                    {columns.map((c) => <td key={c} className="wrap">{linkify(ex[c] ?? '')}</td>)}
+                    {columns.map((c) => <td key={c} className="wrap">{linkify(cleanCell(ex[c] ?? ''))}</td>)}
                     <td className="row-actions">
                       {confirmId === l.id ? (
                         <span className="confirm-row small"><span>Remove?</span><Button variant="danger" disabled={busy} onClick={() => remove(l)}>Yes</Button><Button variant="ghost" onClick={() => setConfirmId(null)}>No</Button></span>
@@ -237,7 +239,7 @@ export function lessonSummary(l: Row, offering?: Row): string {
   const ex = extraOf(l)
   const cols = columnsOf(offering).filter((c) => ex[c])
   const keys = cols.length ? cols : Object.keys(ex)
-  return keys.map((k) => ex[k]).join(' · ')
+  return keys.map((k) => cleanCell(ex[k])).join('\n')
 }
 
 /** Turn bare URLs into links and keep line breaks. */

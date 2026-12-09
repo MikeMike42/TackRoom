@@ -3,7 +3,7 @@ import type { Row } from '../lib/modules'
 import { upsertRow } from '../lib/api'
 import { useStore } from '../lib/store'
 import { Button, Icon } from './ui'
-import { lessonSummary } from './LessonsDialog'
+import { lessonSummary, linkify } from './LessonsDialog'
 
 /**
  * One finished calendar event that needs a decision:
@@ -41,6 +41,7 @@ export function LogLessonCard({ event }: { event: Row }) {
   const approved = new Set(Array.isArray(client?.approved_horse_ids) ? (client!.approved_horse_ids as string[]) : [])
   const horses = (tables.horses ?? []).filter((h) => h.lease_status !== 'retired').sort((a, b) => Number(approved.has(b.id)) - Number(approved.has(a.id)) || String(a.name).localeCompare(String(b.name)))
   const [horseId, setHorseId] = useState('')
+  const [showAll, setShowAll] = useState(false)
   const minutes = event.ends_at ? Math.max(15, Math.round((new Date(String(event.ends_at)).getTime() - new Date(String(event.starts_at)).getTime()) / 60000)) : 60
   const isIntro = /intro|trial|first lesson/i.test(String(event.title))
 
@@ -165,7 +166,13 @@ export function LogLessonCard({ event }: { event: Row }) {
           )}
         </div>
       )}
-      {(() => { const l = lessons.find((x) => x.id === effectiveLesson); const sum = l ? lessonSummary(l, (tables.offerings ?? []).find((o) => o.id === contract?.offering_id)) : ''; return sum ? <p className="muted small log-concepts">{sum}</p> : null })()}
+      {(() => {
+        const l = lessons.find((x) => x.id === effectiveLesson)
+        const sum = l ? lessonSummary(l, (tables.offerings ?? []).find((o) => o.id === contract?.offering_id)) : ''
+        if (!sum) return null
+        const short = sum.length > 160 && !showAll ? sum.slice(0, 160).replace(/\s+\S*$/, '') + '…' : sum
+        return <div className="muted small log-concepts">{linkify(short)}{sum.length > 160 && <button type="button" className="link-btn" onClick={() => setShowAll(!showAll)}>{showAll ? ' less' : ' more'}</button>}</div>
+      })()}
       <div className="log-row">
         <select aria-label="Horse used" value={horseId} onChange={(e) => setHorseId(e.target.value)}>
           <option value="">Horse used…</option>

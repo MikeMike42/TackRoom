@@ -641,3 +641,6 @@ main#main:has(.pasture) { max-width: none; padding-left: max(12px, env(safe-area
 .period-label { font-variant-numeric: tabular-nums; }
 .work-add { display: grid; grid-template-columns: auto 90px 1fr auto; gap: 6px; margin-bottom: 10px; }
 @media (max-width: 600px) { .work-add { grid-template-columns: 1fr 1fr; } }
+
+.log-concepts .line { display: block; }
+.log-concepts a { overflow-wrap: anywhere; }
