@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { Field, Module, Row } from '../lib/modules'
 import { useStore } from '../lib/store'
@@ -20,6 +20,7 @@ export function RecordsModule({ mod }: { mod: Module }) {
   const [q, setQ] = useState('')
   const [filters, setFilters] = useState<Record<string, string>>({})
   const [editing, setEditing] = useState<Row | null | 'new'>(null)
+  const [openTab, setOpenTab] = useState<'details' | 'history' | undefined>(undefined)
   const [preview, setPreview] = useState<Row | null>(null)
   const [sending, setSending] = useState<Row | null>(null)
   const [lessonsFor, setLessonsFor] = useState<Row | null>(null)
@@ -48,6 +49,15 @@ export function RecordsModule({ mod }: { mod: Module }) {
       setPdfBusy(null)
     }
   }
+
+  // Deep link: /<module>?open=<id>&tab=history
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search)
+    const id = q.get('open')
+    if (!id || !rows.length) return
+    const r = rows.find((x) => x.id === id)
+    if (r) { setOpenTab(q.get('tab') === 'history' ? 'history' : 'details'); setEditing(r); window.history.replaceState(null, '', window.location.pathname) }
+  }, [rows])
 
   const filterFields = (mod.filters ?? []).map((k) => mod.fields.find((f) => f.key === k)!).filter(Boolean)
 
@@ -205,7 +215,7 @@ export function RecordsModule({ mod }: { mod: Module }) {
         </div>
       )}
 
-      {editing && <RecordForm mod={mod} row={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && <RecordForm mod={mod} row={editing === 'new' ? null : editing} initialTab={openTab} onClose={() => { setEditing(null); setOpenTab(undefined) }} />}
       {sending && <SendWaiverDialog waiver={sending} kind={mod.key === 'contracts' ? 'contract' : 'waiver'} onClose={() => setSending(null)} />}
       {lessonsFor && <LessonsDialog offering={lessonsFor} onClose={() => setLessonsFor(null)} />}
       {progressFor && <ContractProgressDialog contract={progressFor} onClose={() => setProgressFor(null)} />}

@@ -163,7 +163,7 @@ export function Dashboard() {
               <ul className="list">
                 {items.map(({ h, p }) => (
                   <li key={h.id + p.kind}>
-                    <Link to="/horses"><span className="list-title">{String(h.name)}</span><span className="muted small">{p.kind === 'farrier' ? 'Farrier' : 'Deworming'}{p.last ? ` · last ${fmtDate(p.last)}` : ''}</span></Link>
+                    <Link to={`/horses?open=${h.id}&tab=history`}><span className="list-title">{String(h.name)}</span><span className="muted small">{p.kind === 'farrier' ? 'Farrier' : 'Deworming'}{p.last ? ` · last ${fmtDate(p.last)}` : ''}</span></Link>
                     <DueBadge p={p} />
                   </li>
                 ))}
@@ -180,7 +180,7 @@ export function Dashboard() {
             <ul className="list">
               {attention.map(({ mod, row, days }) => (
                 <li key={row.id}>
-                  <Link to={`/${mod}`}>
+                  <Link to={`/${mod}?open=${row.id}`}>
                     <span className="list-title">{String(row.title)}</span>
                     <span className="muted small">{labelFor('clients', row.client_id)}</span>
                   </Link>
@@ -197,7 +197,7 @@ export function Dashboard() {
             <ul className="list">
               {unsigned.map(({ mod, row }) => (
                 <li key={row.id}>
-                  <Link to={`/${mod}`}>
+                  <Link to={`/${mod}?open=${row.id}`}>
                     <span className="list-title">{String(row.title)}</span>
                     <span className="muted small">{labelFor('clients', row.client_id)}</span>
                   </Link>
@@ -214,7 +214,7 @@ export function Dashboard() {
             <ul className="list">
               {recent.map(({ mod, row }) => (
                 <li key={`${mod.key}-${row.id}`}>
-                  <Link to={`/${mod.key}`}>
+                  <Link to={`/${mod.key}?open=${row.id}`}>
                     <span className="list-title">{String(row[mod.titleKey])}</span>
                     <span className="muted small">{mod.singular}</span>
                   </Link>

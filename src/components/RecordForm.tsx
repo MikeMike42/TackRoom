@@ -7,9 +7,9 @@ import { Button, Modal } from './ui'
 import { RiderHistory } from './RiderHistoryDialog'
 import { HorseLog } from './HorseLog'
 
-type Props = { mod: Module; row: Row | null; onClose: () => void }
+type Props = { mod: Module; row: Row | null; onClose: () => void; initialTab?: 'details' | 'history' }
 
-export function RecordForm({ mod, row, onClose }: Props) {
+export function RecordForm({ mod, row, onClose, initialTab }: Props) {
   const { reload, tables } = useStore()
   const [values, setValuesRaw] = useState<Record<string, unknown>>(() => {
     const v: Record<string, unknown> = {}
@@ -25,7 +25,7 @@ export function RecordForm({ mod, row, onClose }: Props) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const hasHistory = (mod.key === 'clients' || mod.key === 'horses') && Boolean(row)
   const historyLabel = mod.key === 'horses' ? 'Care log' : 'History'
-  const [tab, setTab] = useState<'details' | 'history'>('details')
+  const [tab, setTab] = useState<'details' | 'history'>(initialTab ?? 'details')
 
   const visible = mod.fields.filter((f) => !f.readOnly && (!f.showWhen || f.showWhen.in.includes(String(values[f.showWhen.field] ?? ''))))
 

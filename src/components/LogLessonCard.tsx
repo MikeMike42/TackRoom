@@ -23,7 +23,9 @@ export function LogLessonCard({ event }: { event: Row }) {
   const lessons = contract ? (tables.lessons ?? []).filter((l) => l.offering_id === contract.offering_id).sort((a, b) => Number(a.sort_order) - Number(b.sort_order)) : []
   const doneIds = new Set((tables.lesson_completions ?? []).filter((c) => c.contract_id === contractId).map((c) => String(c.lesson_id)))
   const nextUndone = lessons.find((l) => !doneIds.has(l.id))
-  const effectiveLesson = lessonId || nextUndone?.id || ''
+  const OTHER = '__other__'
+  const effectiveLesson = lessonId === OTHER ? '' : lessonId || nextUndone?.id || ''
+  const selectValue = lessonId === OTHER ? OTHER : effectiveLesson
 
   const packages = (tables.offerings ?? []).filter((o) => o.category === 'lesson_package').sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0))
   const lessonCount = (offeringId: string) => (tables.lessons ?? []).filter((l) => l.offering_id === offeringId).length
@@ -155,10 +157,10 @@ export function LogLessonCard({ event }: { event: Row }) {
               <Button onClick={setPackage} disabled={!pkg || busy}>Save to contract</Button>
             </>
           ) : (
-            <select aria-label="Lesson completed" value={effectiveLesson} onChange={(e) => setLessonId(e.target.value)}>
+            <select aria-label="Lesson completed" value={selectValue} onChange={(e) => setLessonId(e.target.value)}>
               {lessons.length === 0 && <option value="">Unnamed session — "{String(pkgName)}" has no lessons defined yet</option>}
               {lessons.map((l, i) => <option key={l.id} value={l.id}>{i + 1}. {String(l.name)}{doneIds.has(l.id) ? ' ✓' : ''}</option>)}
-              {lessons.length > 0 && <option value="">Other / unnamed session</option>}
+              {lessons.length > 0 && <option value={OTHER}>Other / unnamed session</option>}
             </select>
           )}
           {Boolean(contract?.offering_id) && lessons.length === 0 && (
