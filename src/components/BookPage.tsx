@@ -73,7 +73,7 @@ export function BookPage() {
         {step === 1 && (
           <>
             <div className="book-nav">
-              <Button variant="ghost" onClick={() => setWeekStart(new Date(weekStart.getTime() - 14 * 86400000))} disabled={weekStart <= new Date(new Date().setHours(0, 0, 0, 0))} aria-label="Earlier"><Icon name="chevron" size={16} /></Button>
+              <Button variant="ghost" onClick={() => setWeekStart(new Date(weekStart.getTime() - 14 * 86400000))} disabled={weekStart <= new Date(new Date().setHours(0, 0, 0, 0))} aria-label="Earlier"><Icon name="chevron-left" size={16} /></Button>
               <strong>{dayLabel(weekStart.toISOString())} – {dayLabel(new Date(weekStart.getTime() + 13 * 86400000).toISOString())}</strong>
               <Button variant="ghost" onClick={() => setWeekStart(new Date(weekStart.getTime() + 14 * 86400000))} aria-label="Later"><Icon name="chevron" size={16} /></Button>
             </div>

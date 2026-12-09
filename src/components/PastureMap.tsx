@@ -227,7 +227,7 @@ export function PastureMap() {
           <div className="time-row">
             <input id="map-date" type="date" value={date} onChange={(e) => changeDate(e.target.value)} aria-label="Date" />
             <Button onClick={() => changeDate(todayIso())}>Today</Button>
-            <Button variant="ghost" onClick={() => changeDate(addDays(date, -1))} aria-label="Previous day"><Icon name="chevron" size={16} /></Button>
+            <Button variant="ghost" onClick={() => changeDate(addDays(date, -1))} aria-label="Previous day"><Icon name="chevron-left" size={16} /></Button>
             <Button variant="ghost" onClick={() => changeDate(addDays(date, 1))} aria-label="Next day"><Icon name="chevron" size={16} /></Button>
             <span className="spacer" />
             <Button variant="primary" onClick={remember} disabled={!unsavedCount || busy}>{busy ? 'Saving…' : 'Remember date'}</Button>

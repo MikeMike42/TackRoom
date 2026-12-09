@@ -76,7 +76,7 @@ export function PayPage() {
       <header className="module-head">
         <div><h1>Pay</h1></div>
         <div className="head-actions">
-          <Button variant="ghost" onClick={() => setCursor(addDays(period.start, -14))} aria-label="Previous period"><Icon name="chevron" size={16} /></Button>
+          <Button variant="ghost" onClick={() => setCursor(addDays(period.start, -14))} aria-label="Previous period"><Icon name="chevron-left" size={16} /></Button>
           <strong className="period-label">{fmtDate(period.start)} – {fmtDate(period.end)}</strong>
           <Button variant="ghost" onClick={() => setCursor(addDays(period.start, 14))} aria-label="Next period"><Icon name="chevron" size={16} /></Button>
           <Button onClick={() => setCursor(iso(new Date()))}>This period</Button>

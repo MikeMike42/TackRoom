@@ -480,7 +480,6 @@ td select.unmatched { border-color: var(--bad-fg); }
 .time-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .time-label { font-size: .82rem; font-weight: 700; color: var(--ink-2); }
 .time-row input[type="date"] { width: auto; }
-.time-row .btn-ghost:first-of-type svg { transform: rotate(180deg); }
 .map-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
 .unassigned { border: 1px dashed var(--line-2); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 12px; background: var(--surface-2); min-height: 72px; }
 .unassigned-head { display: flex; justify-content: space-between; font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
@@ -534,7 +533,6 @@ td select.unmatched { border-color: var(--bad-fg); }
 .tl-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tl-month { font-family: var(--font-display); font-weight: 500; font-size: 1.6rem; }
 .tl-head select { width: auto; }
-.tl-head .btn-ghost:first-of-type svg { transform: rotate(180deg); }
 .timeline input[type="range"] { width: 100%; accent-color: var(--accent); margin: 6px 0 0; }
 .tl-ticks { position: relative; height: 34px; margin: 0 8px; }
 .tl-tick { position: absolute; top: 0; width: 2px; height: 0; background: var(--accent); transform: translateX(-1px); }
@@ -619,7 +617,6 @@ main#main:has(.pasture) { max-width: none; padding-left: max(12px, env(safe-area
 .book-steps li.on { background: var(--accent); color: var(--on-accent); }
 .book-steps li.done { background: var(--good-bg); color: var(--good-fg); }
 .book-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.book-nav .btn-ghost:first-child svg { transform: rotate(180deg); }
 .book-days { display: flex; flex-direction: column; gap: 12px; max-height: 50vh; overflow-y: auto; }
 .book-day h3 { font-size: .9rem; margin-bottom: 6px; }
 .book-slots { display: flex; flex-wrap: wrap; gap: 6px; }
