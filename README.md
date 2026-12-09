@@ -114,6 +114,10 @@ Each horse has a **Care log** tab: farrier, deworming, vet, vaccination, dental 
 
 Link the website's Schedule button to `https://<your-app>/book`. The rider picks an open time (computed from the weekly hours set under Calendar → Booking & sync settings, minus anything already on the synced Google Calendar), fills in name, email, phone and date of birth (guardian if under 18), then signs the liability waiver. The request appears on the dashboard; **Confirm + add to Google Calendar** opens a pre-filled Google event titled "Name: Lesson" so the next sync matches it. Setup: run `supabase/migrations/012_booking.sql`, set weekly hours on the Calendar page, redeploy `sync-calendar` (it now honors the ignore list).
 
+## Pay and lesson counts
+
+**Pay** (nav) shows each two-week period: *Planned* (hourly rate × planned days/week × hours/day × 2, set under Rate & plan) beside *Actual* (minutes of logged lessons + hours of other work, at the same rate), lesson counts for the period and the year, and a day-by-day list. Other work is added inline (date, hours, what). Lessons are counted from the dashboard **Log lessons** cards, which now record the horse used and the session length, offer **No show**, and can log an **intro lesson** for a rider without a package. Setup: run `supabase/migrations/013_pay_lessons.sql`.
+
 ## Security model
 
 - Only signed-in users can read or write anything (RLS policies on every table and on the storage bucket).

@@ -71,6 +71,11 @@ export function Dashboard() {
       </header>
 
       <div className="stat-row">
+        <Link to="/pay" className="stat">
+          <Icon name="check" size={18} />
+          <span className="stat-num">{(tables.lesson_completions ?? []).filter((c) => String(c.completed_on).startsWith(String(new Date().getFullYear()))).length}</span>
+          <span className="stat-label">Lessons this year</span>
+        </Link>
         {MODULES.filter((m) => !m.hidden).map((m) => (
           <Link key={m.key} to={`/${m.key}`} className="stat">
             <Icon name={m.icon} size={18} />

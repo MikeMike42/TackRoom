@@ -56,6 +56,7 @@ export type ModuleKey =
   | 'horse_care'
   | 'condition_items'
   | 'booking_requests'
+  | 'work_entries'
   | 'clients'
   | 'horses'
   | 'offerings'
@@ -425,6 +426,7 @@ export const INTERNAL_TABLES: { key: ModuleKey; table: string; titleKey: string;
   { key: 'horse_care', table: 'horse_care', titleKey: 'id', orderBy: { column: 'done_on', ascending: false } },
   { key: 'condition_items', table: 'condition_items', titleKey: 'label', orderBy: { column: 'sort_order', ascending: true } },
   { key: 'booking_requests', table: 'booking_requests', titleKey: 'id', orderBy: { column: 'starts_at', ascending: true } },
+  { key: 'work_entries', table: 'work_entries', titleKey: 'id', orderBy: { column: 'worked_on', ascending: false } },
 ]
 
 export const moduleByKey = (key: string) => MODULES.find((m) => m.key === key)

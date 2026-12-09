@@ -336,7 +336,7 @@ function Card({ mod, row, onEdit, onPreview, onLessons, onMove, isFirst, isLast 
       </div>
       <p className="excerpt">{excerpt(String(row.description ?? ''))}</p>
       <footer>
-        {onLessons && row.category === 'lesson_package' ? (
+        {onLessons ? (
           <Button icon="list" onClick={(e) => { e.stopPropagation(); onLessons() }}>
             Lessons{(() => { const n = (tables.lessons ?? []).filter((l) => l.offering_id === row.id).length; return n ? ` (${n})` : '' })()}
           </Button>

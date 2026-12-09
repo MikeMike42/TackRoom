@@ -75,9 +75,9 @@ create or replace function public.create_booking(
   p_full_name text, p_email text, p_phone text, p_dob date, p_guardian text,
   p_starts_at timestamptz, p_notes text
 ) returns text
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 declare
-  slot_min int; cid uuid; wid uuid; tpl record; tok text; lvl text;
+  slot_min int; cid uuid; wid uuid; tpl record; tok text;
 begin
   if coalesce(trim(p_full_name), '') = '' or p_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'Name and a valid email are required.'; end if;
   if p_starts_at is null then raise exception 'Pick a time.'; end if;
@@ -101,7 +101,7 @@ begin
       where t.id = (select default_waiver_template_id from public.settings where id = 1) or (t.active and t.waiver_type = 'liability')
       order by (t.id = (select default_waiver_template_id from public.settings where id = 1)) desc limit 1;
     if tpl.id is not null then
-      tok := encode(gen_random_bytes(32), 'hex');
+      tok := encode(extensions.gen_random_bytes(32), 'hex');
       insert into public.waivers (title, client_id, template_id, waiver_type, status, signer_email, body_snapshot, sign_token, token_expires_at, sent_at)
       values (tpl.name || ' — ' || trim(p_full_name), cid, tpl.id, tpl.waiver_type, 'sent', lower(trim(p_email)), tpl.body, tok, now() + interval '14 days', now())
       returning id into wid;

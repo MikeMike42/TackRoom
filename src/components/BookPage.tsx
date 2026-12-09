@@ -7,6 +7,7 @@ import { Wordmark } from './Wordmark'
 type Slot = { starts_at: string; ends_at: string }
 const isoDate = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
 const dayLabel = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+const formatPhone = (v: string) => { const d = v.replace(/\D/g, '').slice(0, 11); const n = d.length === 11 && d[0] === '1' ? d.slice(1) : d; if (n.length <= 3) return n; if (n.length <= 6) return `(${n.slice(0, 3)}) ${n.slice(3)}`; return `(${n.slice(0, 3)}) ${n.slice(3, 6)}-${n.slice(6, 10)}` }
 const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 
 /** Public: pick a time → intake → waiver. */
@@ -99,7 +100,7 @@ export function BookPage() {
             <div className="form-grid">
               <div className="form-field wide"><label htmlFor="b-name">Rider's full name</label><input id="b-name" type="text" autoComplete="name" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
               <div className="form-field"><label htmlFor="b-email">Email</label><input id="b-email" type="email" autoComplete="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></div>
-              <div className="form-field"><label htmlFor="b-phone">Phone</label><input id="b-phone" type="tel" autoComplete="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
+              <div className="form-field"><label htmlFor="b-phone">Phone</label><input id="b-phone" type="tel" autoComplete="tel" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: formatPhone(e.target.value) })} /></div>
               <div className="form-field"><label htmlFor="b-dob">Rider's date of birth</label><input id="b-dob" type="date" required value={f.dob} onChange={(e) => setF({ ...f, dob: e.target.value })} /></div>
               {isMinor && <div className="form-field"><label htmlFor="b-guardian">Parent or guardian</label><input id="b-guardian" type="text" required value={f.guardian} onChange={(e) => setF({ ...f, guardian: e.target.value })} /></div>}
               <div className="form-field wide"><label htmlFor="b-notes">Anything we should know</label><textarea id="b-notes" rows={2} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></div>

@@ -13,6 +13,7 @@ import { SignPage } from './components/SignPage'
 import { CalendarPage } from './components/CalendarPage'
 import { PastureMap } from './components/PastureMap'
 import { BookPage, BookedPage } from './components/BookPage'
+import { PayPage } from './components/PayPage'
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
@@ -50,6 +51,7 @@ function StaffApp({ session }: { session: Session | null | undefined }) {
           <Route index element={<Dashboard />} />
           <Route path="calendar" element={<CalendarPage />} />
           <Route path="pasture" element={<PastureMap />} />
+          <Route path="pay" element={<PayPage />} />
           {MODULES.map((m) => <Route key={m.key} path={m.key} element={<RecordsModule mod={m} />} />)}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

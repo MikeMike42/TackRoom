@@ -15,6 +15,10 @@ export type Settings = {
   booking_lead_hours?: number
   default_waiver_template_id?: string | null
   business_name?: string | null
+  hourly_rate?: number
+  planned_days_per_week?: number
+  planned_hours_per_day?: number
+  pay_period_start?: string
 }
 
 type Store = {

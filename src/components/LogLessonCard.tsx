@@ -36,26 +36,36 @@ export function LogLessonCard({ event }: { event: Row }) {
     catch (e) { setErr(e instanceof Error ? e.message : 'Could not save.') } finally { setBusy(false) }
   }
 
+  // Horse used: approved horses first, then the rest.
+  const client = (tables.clients ?? []).find((c) => c.id === clientId)
+  const approved = new Set(Array.isArray(client?.approved_horse_ids) ? (client!.approved_horse_ids as string[]) : [])
+  const horses = (tables.horses ?? []).filter((h) => h.lease_status !== 'retired').sort((a, b) => Number(approved.has(b.id)) - Number(approved.has(a.id)) || String(a.name).localeCompare(String(b.name)))
+  const [horseId, setHorseId] = useState('')
+  const minutes = event.ends_at ? Math.max(15, Math.round((new Date(String(event.ends_at)).getTime() - new Date(String(event.starts_at)).getTime()) / 60000)) : 60
+  const isIntro = /intro|trial|first lesson/i.test(String(event.title))
+
   const date = new Date(String(event.starts_at))
   const dateLabel = date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
   const dateIso = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
 
-  const log = async () => {
-    if (!contractId) return
+  const log = async (kind: 'package' | 'intro' | 'other') => {
+    if (kind === 'package' && !contractId) return
     setBusy(true); setErr(null)
     try {
       await upsertRow('lesson_completions', {
-        contract_id: contractId, client_id: clientId, lesson_id: effectiveLesson || null,
-        calendar_event_id: event.id, completed_on: dateIso, notes: effectiveLesson ? null : String(event.title),
+        contract_id: kind === 'package' ? contractId : null, client_id: clientId, lesson_id: kind === 'package' ? effectiveLesson || null : null,
+        kind, horse_id: horseId || null, minutes,
+        calendar_event_id: event.id, completed_on: dateIso, notes: kind === 'package' && effectiveLesson ? null : String(event.title),
       })
       await upsertRow('calendar_events', { status: 'logged' }, event.id)
       await Promise.all([reload('lesson_completions'), reload('calendar_events')])
     } catch (e) { setErr(e instanceof Error ? e.message : 'Could not log.'); setBusy(false) }
   }
-  const skip = async () => {
+  const mark = async (status: 'skipped' | 'no_show') => {
     setBusy(true)
-    try { await upsertRow('calendar_events', { status: 'skipped' }, event.id); await reload('calendar_events') } finally { setBusy(false) }
+    try { await upsertRow('calendar_events', { status }, event.id); await reload('calendar_events') } finally { setBusy(false) }
   }
+  const skip = () => mark('skipped')
   const assign = async () => {
     if (!assignTo) return
     setBusy(true)
@@ -126,7 +136,7 @@ export function LogLessonCard({ event }: { event: Row }) {
       </div>
 
       {contracts.length === 0 ? (
-        <p className="muted small"><Icon name="alert" size={14} /> No lesson-package contract for this rider. Add one under Contracts, or skip.</p>
+        <p className="muted small">No package on file{isIntro ? '' : ' — log as an intro or other session'}.</p>
       ) : (
         <div className="log-row">
           {contracts.length > 1 && (
@@ -156,10 +166,24 @@ export function LogLessonCard({ event }: { event: Row }) {
         </div>
       )}
       {(() => { const l = lessons.find((x) => x.id === effectiveLesson); const sum = l ? lessonSummary(l, (tables.offerings ?? []).find((o) => o.id === contract?.offering_id)) : ''; return sum ? <p className="muted small log-concepts">{sum}</p> : null })()}
+      <div className="log-row">
+        <select aria-label="Horse used" value={horseId} onChange={(e) => setHorseId(e.target.value)}>
+          <option value="">Horse used…</option>
+          {horses.map((h) => <option key={h.id} value={h.id}>{String(h.name)}{approved.has(h.id) ? ' ✓' : ''}</option>)}
+        </select>
+        <span className="muted small">{minutes} min</span>
+      </div>
       {err && <p className="field-error">{err}</p>}
       <div className="log-actions">
+        <Button variant="ghost" onClick={() => mark('no_show')} disabled={busy}>No show</Button>
         <Button variant="ghost" onClick={skip} disabled={busy}>Skip</Button>
-        <Button variant="primary" icon="check" onClick={log} disabled={busy || !contractId}>Log lesson</Button>
+        {contracts.length === 0 || isIntro ? (
+          <>
+            {!isIntro && <Button onClick={() => log('other')} disabled={busy}>Log session</Button>}
+            <Button variant="primary" icon="check" onClick={() => log('intro')} disabled={busy}>Log intro lesson</Button>
+          </>
+        ) : null}
+        {contracts.length > 0 && <Button variant={isIntro ? 'subtle' : 'primary'} icon="check" onClick={() => log('package')} disabled={busy || !contractId}>Log lesson</Button>}
       </div>
     </div>
   )

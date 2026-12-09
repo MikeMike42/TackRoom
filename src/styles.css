@@ -283,7 +283,7 @@ tbody tr:last-child td { border-bottom: 0; }
 label { font-size: 0.82rem; font-weight: 700; color: var(--ink-2); }
 .req { color: var(--bad-fg); }
 .help { color: var(--muted); font-size: 0.78rem; }
-input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="date"], input[type="search"], select, textarea {
+input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="date"], input[type="time"], input[type="tel"], input[type="url"], input[type="search"], select, textarea {
   width: 100%; background: var(--surface-2); border: 1px solid var(--line-2); border-radius: var(--radius-sm);
   padding: 9px 11px; min-width: 0;
   transition: border-color .12s, box-shadow .12s;
@@ -634,3 +634,13 @@ main#main:has(.pasture) { max-width: none; padding-left: max(12px, env(safe-area
 .new-rider { padding: 8px 10px; background: var(--accent-soft); border-radius: var(--radius-sm); }
 .log-inline { display: flex; gap: 6px; align-items: center; }
 .log-inline input, .log-inline select { flex: 1; min-width: 0; }
+
+/* ---------- Pay ---------- */
+.pay-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.pay-card { display: flex; flex-direction: column; gap: 4px; }
+.pay-card h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.pay-card .stat-num { font-size: 2rem; margin-top: 0; }
+.pay-card.accent { border-color: var(--accent); background: var(--accent-soft); }
+.period-label { font-variant-numeric: tabular-nums; }
+.work-add { display: grid; grid-template-columns: auto 90px 1fr auto; gap: 6px; margin-bottom: 10px; }
+@media (max-width: 600px) { .work-add { grid-template-columns: 1fr 1fr; } }

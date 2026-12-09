@@ -131,7 +131,7 @@ export function CalendarPage() {
                           </select>
                         </td>
                         <td>
-                          {e.status === 'logged' ? <Pill tone="good">Logged</Pill> : e.status === 'skipped' ? <Pill tone="neutral">Skipped</Pill> : tab === 'past' && e.client_id ? <Pill tone="warn">To log</Pill> : e.client_id ? <Pill tone="info">{e.matched_how === 'manual' ? 'Assigned' : 'Matched'}</Pill> : <Pill tone="bad">Unmatched</Pill>}
+                          {e.status === 'logged' ? <Pill tone="good">Logged</Pill> : e.status === 'no_show' ? <Pill tone="bad">No show</Pill> : e.status === 'skipped' ? <Pill tone="neutral">Skipped</Pill> : tab === 'past' && e.client_id ? <Pill tone="warn">To log</Pill> : e.client_id ? <Pill tone="info">{e.matched_how === 'manual' ? 'Assigned' : 'Matched'}</Pill> : <Pill tone="bad">Unmatched</Pill>}
                         </td>
                       </tr>
                     ))}
